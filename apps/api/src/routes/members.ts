@@ -130,6 +130,7 @@ export function memberRoutes(app: FastifyInstance) {
 
   app.get('/w/:ws/roles', async (req) => {
     const a = await access(req);
+    if (a.isGuest) throw notFound();
     return { roles: await a.ws.select(roles, { orderBy: [roles.createdAt] }) };
   });
 

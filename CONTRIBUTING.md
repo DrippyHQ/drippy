@@ -18,6 +18,13 @@ git commit -s
 - **Customisation is data.** Statuses, fields, views, roles and Drips are rows, not code.
 - **Original work only.** Don't copy another product's name, branding, screens, copy or assets. If you work or worked at a competitor, don't bring its code or documents.
 
+## Keep the docs current
+
+Docs live in [`docs/`](docs/README.md) and change in the same pull request as the code. If your
+change adds or alters a route, table, permission, Drip, setting, environment variable or command,
+update the matching doc and add a line under `[Unreleased]` in [CHANGELOG.md](CHANGELOG.md).
+A pull request without its doc update isn't finished.
+
 ## Running the tests
 
 ```bash

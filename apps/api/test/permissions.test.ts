@@ -104,5 +104,7 @@ describe('client guests', () => {
   it('cannot see workspace-level settings', async () => {
     expect((await viewer.req('GET', `${A.w}/fields?scopeType=space&scopeId=${A.space.id}`)).statusCode).toBe(404);
     expect((await viewer.req('GET', `${A.w}/invites`)).statusCode).toBe(403);
+    expect((await viewer.req('GET', `${A.w}/spaces/${A.space.id}/drips`)).statusCode).toBe(404);
+    expect((await viewer.req('GET', `${A.w}/roles`)).statusCode).toBe(404);
   });
 });

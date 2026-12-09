@@ -1,0 +1,72 @@
+# Permissions and guests
+
+Roles and permissions are data. A role is a row with a list of permission strings; a workspace can
+edit its roles or add new ones without any code change, and changes apply on the next request.
+
+## Permissions
+
+Defined in [`packages/shared/src/permissions.ts`](../packages/shared/src/permissions.ts).
+
+| Permission | Allows |
+| --- | --- |
+| `workspace.manage` | Rename the workspace and change its settings |
+| `members.manage` | Invite, remove and change the role of members and guests; set guest shares; delete anyone's comment |
+| `roles.manage` | Create, edit and delete roles |
+| `structure.manage` | Create, rename, archive and delete Spaces, Folders and Lists |
+| `settings.manage` | Edit statuses, custom fields and Drips |
+| `views.manage` | Create, edit and delete saved views |
+| `tasks.create` | Create tasks |
+| `tasks.edit` | Edit tasks |
+| `tasks.delete` | Delete tasks |
+| `comments.create` | Write comments |
+
+## Built-in roles
+
+Seeded into every new workspace.
+
+| Role | Kind | Permissions |
+| --- | --- | --- |
+| Owner | member | All. Cannot be edited |
+| Admin | member | All except `workspace.manage` |
+| Member | member | `views.manage`, `tasks.create`, `tasks.edit`, `tasks.delete`, `comments.create` |
+| Client guest | guest | `comments.create` |
+
+Safety rules:
+
+- Only an owner can make someone an owner, or change or remove an owner.
+- A workspace always keeps at least one owner.
+- Built-in roles cannot be deleted; a custom role cannot be deleted while anyone has it.
+- Anyone can leave a workspace (remove their own membership), except the last owner.
+
+## Members and guests
+
+A role's `kind` decides how much of the workspace someone sees.
+
+**Members** see every Space, Folder and List. Their permissions decide what they can change.
+
+**Guests** (usually clients) see only what has been shared with them in `guest_shares`:
+
+- Sharing a **List** shares that List.
+- Sharing a **Folder** shares every List in it and in its sub-folders.
+- Sharing a **Space** shares every List in it.
+- Each share is **view** (read and comment) or **edit** (also create and edit tasks).
+- Guests never delete tasks, never see settings, invites or other Lists, and see members' names
+  but not their email addresses.
+- The sidebar shows guests their shared Lists plus the Spaces and Folders above them, nothing else.
+- Anything hidden from a guest returns `404`, as if it did not exist.
+
+Guests are free on every plan.
+
+## Invites
+
+Someone with `members.manage` creates an invite for an email address and a role (and, for a
+guest role, the shares to grant). The API returns a link once; only its hash is stored. The person
+opens the link, signs up or signs in **with that email**, and accepts. Links expire after 14 days
+and work once. Email delivery is not in v1: copy the link and send it yourself.
+
+## Where it is enforced
+
+`loadAccess()` in [`apps/api/src/data/access.ts`](../apps/api/src/data/access.ts) builds the
+caller's access for each request: role, permission set, and for guests the visible and editable
+List ids. Routes call `a.require(permission)`, `a.requireList(id, 'read' | 'edit')` or
+`a.loadList(id, mode)`. The rules are covered by `apps/api/test/permissions.test.ts`.

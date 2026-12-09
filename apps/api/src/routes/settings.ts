@@ -139,6 +139,7 @@ export function settingsRoutes(app: FastifyInstance) {
 
   app.get('/w/:ws/spaces/:id/drips', async (req) => {
     const a = await access(req);
+    if (a.isGuest) throw notFound();
     const { id } = parse(idParam, req.params);
     await requireScope(a.ws, 'space', id);
     return { drips: await spaceDrips(a.ws, id) };

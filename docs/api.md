@@ -1,0 +1,159 @@
+# API reference
+
+The web app uses this API, and so can you. All routes are under `/api` and take and return JSON.
+Request bodies are validated with the schemas in
+[`packages/shared/src/schemas.ts`](../packages/shared/src/schemas.ts); that file is the exact
+contract for every body below.
+
+> v1 authenticates with the session cookie only. Personal API tokens and OAuth for integrations
+> are planned; until then the API is meant for the web app and for scripts that sign in first.
+
+## Conventions
+
+- **Auth**: `POST /api/auth/login` sets an HTTP-only `drippy_session` cookie (30 days). Send it with
+  every request.
+- **Workspace routes** start with `/api/w/:ws`, where `:ws` is the workspace id.
+- **Errors** look like `{ "error": "message", "code": "not_found" }`.
+
+| Status | Meaning |
+| --- | --- |
+| `400` | Body or parameters failed validation, or the change breaks a rule (message says which) |
+| `401` | Not signed in |
+| `403` | Signed in and can see the thing, but lacks the permission |
+| `404` | Does not exist, **or you are not allowed to know it exists** (other workspaces, unshared Lists) |
+| `409` | Email already registered |
+| `429` | Too many sign-in attempts (10 per minute) |
+
+- **Positions**: to place a task, send `afterId` (the task it goes after) and/or `beforeId` (the task
+  it goes before). Omit both to add at the end.
+- Permissions named below are explained in [Permissions and guests](permissions.md).
+
+## Auth and account
+
+| Method | Path | Body | Notes |
+| --- | --- | --- | --- |
+| POST | `/auth/signup` | `{ email, password (8+), name }` | Creates the user and signs in |
+| POST | `/auth/login` | `{ email, password }` | Rate-limited |
+| POST | `/auth/logout` | — | |
+| GET | `/me` | — | `{ user, workspaces: [{ id, name, roleName, roleKind }] }` |
+
+## Workspaces
+
+| Method | Path | Body | Permission |
+| --- | --- | --- | --- |
+| POST | `/workspaces` | `{ name }` | Any signed-in user; they become owner. Seeds roles, a "Clients" Space and a "Getting started" List |
+| GET | `/w/:ws` | — | Member or guest. Returns `{ workspace, me: { memberId, roleId, roleName, isGuest, permissions, editableListIds } }`; `editableListIds` is `null` for members |
+| PATCH | `/w/:ws` | `{ name }` | `workspace.manage` |
+
+## Structure
+
+| Method | Path | Body | Permission |
+| --- | --- | --- | --- |
+| GET | `/w/:ws/tree` | — | Any. `{ spaces, folders, lists }`, filtered for guests |
+| POST | `/w/:ws/spaces` | `{ name, color? }` | `structure.manage` |
+| PATCH | `/w/:ws/spaces/:id` | `{ name?, color?, archived? }` | `structure.manage` |
+| DELETE | `/w/:ws/spaces/:id` | — | `structure.manage`. Deletes everything inside |
+| POST | `/w/:ws/folders` | `{ name, spaceId, parentFolderId? }` | `structure.manage` |
+| PATCH | `/w/:ws/folders/:id` | `{ name?, archived? }` | `structure.manage` |
+| DELETE | `/w/:ws/folders/:id` | — | `structure.manage`. Deletes sub-folders and Lists |
+| POST | `/w/:ws/lists` | `{ name, spaceId, folderId? }` | `structure.manage`. Creates a List view and a Board view |
+| PATCH | `/w/:ws/lists/:id` | `{ name?, archived? }` | `structure.manage` |
+| DELETE | `/w/:ws/lists/:id` | — | `structure.manage` |
+
+## Statuses, fields and Drips
+
+| Method | Path | Body | Permission |
+| --- | --- | --- | --- |
+| GET | `/w/:ws/lists/:id/meta` | — | Can see the List. `{ list, space, statuses, statusesInherited, fields, drips }`: everything that applies to the List |
+| GET | `/w/:ws/statuses?scopeType=space\|list&scopeId=` | — | Members, or guests for a visible List. Only statuses defined directly on that scope |
+| PUT | `/w/:ws/statuses` | `{ scopeType, scopeId, statuses: [{ id?, name, color, category }] }` | `settings.manage`. Replaces the ordered set; include `id` to keep a status, omit it to add one |
+| DELETE | `/w/:ws/lists/:id/statuses` | — | `settings.manage`. The List goes back to its Space's statuses |
+| GET | `/w/:ws/fields?scopeType=&scopeId=` | — | Members only |
+| POST | `/w/:ws/fields` | `{ scopeType, scopeId, name, type, config? }` | `settings.manage` |
+| PATCH | `/w/:ws/fields/:id` | `{ name?, config? }` | `settings.manage` |
+| DELETE | `/w/:ws/fields/:id` | — | `settings.manage` |
+| GET | `/w/:ws/spaces/:id/drips` | — | Members only. `{ drips: { priority: true, … } }` |
+| PUT | `/w/:ws/spaces/:id/drips` | `{ drips: [{ key, enabled }] }` | `settings.manage`. Only the keys sent change |
+
+Drip keys: `priority`, `due_dates`, `subtasks`, `custom_fields`, `multi_list`, `client_guests`
+(see [`packages/shared/src/drips.ts`](../packages/shared/src/drips.ts)). The API enforces
+`subtasks` and `multi_list`; the others switch the UI.
+
+## Tasks
+
+| Method | Path | Body | Permission |
+| --- | --- | --- | --- |
+| GET | `/w/:ws/lists/:id/tasks` | — | Can see the List. All tasks and subtasks whose home is this List, plus tasks linked into it (`linked: true`), each with `commentCount` |
+| GET | `/w/:ws/tasks/:id` | — | Can see the task's home List or a List it is linked to. `{ task, subtasks, comments, activity, alsoInListIds }` |
+| POST | `/w/:ws/tasks` | `{ listId, title, parentTaskId?, description?, statusId?, priority?, dueDate?, assigneeIds?, customValues?, afterId?, beforeId? }` | `tasks.create`, or a guest with edit access to the List |
+| PATCH | `/w/:ws/tasks/:id` | Any of the create fields, plus `listId` to move it | `tasks.edit`, or a guest with edit access |
+| DELETE | `/w/:ws/tasks/:id` | — | `tasks.delete` (never guests). Deletes its subtasks |
+| POST | `/w/:ws/tasks/:id/lists` | `{ listId }` | Edit access to both Lists, and `multi_list` on for the target Space |
+| DELETE | `/w/:ws/tasks/:id/lists/:listId` | — | Edit access to that List |
+
+Rules:
+
+- `statusId` must belong to the List's statuses. Omitted on create, the first status is used.
+- `assigneeIds` must be members of the workspace.
+- `customValues` is merged into the task's values; `null` removes one. Each value is validated
+  against its field (see [Data model](data-model.md#custom-field-types)).
+- A subtask must be in its parent's List, and subtasks cannot have subtasks.
+- Moving a task to another List (`listId`) moves its subtasks too, and remaps statuses that do not
+  exist in the new List.
+
+## Comments
+
+| Method | Path | Body | Permission |
+| --- | --- | --- | --- |
+| POST | `/w/:ws/tasks/:id/comments` | `{ body }` | `comments.create` and can see the task |
+| PATCH | `/w/:ws/comments/:id` | `{ body }` | The author only |
+| DELETE | `/w/:ws/comments/:id` | — | The author, or `members.manage` |
+
+## Views
+
+| Method | Path | Body | Permission |
+| --- | --- | --- | --- |
+| GET | `/w/:ws/lists/:id/views` | — | Can see the List |
+| POST | `/w/:ws/views` | `{ listId, name, type: 'list'\|'board', config? }` | `views.manage` |
+| PATCH | `/w/:ws/views/:id` | `{ name?, config? }` | `views.manage` |
+| DELETE | `/w/:ws/views/:id` | — | `views.manage`. A List keeps at least one view |
+
+`config` is `{ filters: [{ field, op, value? }], sort: { field, dir } | null, groupBy, showSubtasks }`.
+Fields are `title`, `status`, `priority`, `assignee`, `due` or `cf:<fieldId>`; ops are `is`,
+`is_not`, `contains`, `empty`, `not_empty`, `before`, `after`. The web app applies views in the
+browser; the API stores them.
+
+## People, roles and invites
+
+| Method | Path | Body | Permission |
+| --- | --- | --- | --- |
+| GET | `/w/:ws/members` | — | Any. Guests get `email: null` |
+| PATCH | `/w/:ws/members/:id` | `{ roleId }` | `members.manage` (owner rules apply) |
+| DELETE | `/w/:ws/members/:id` | — | `members.manage`, or yourself to leave |
+| GET | `/w/:ws/members/:id/shares` | — | `members.manage` |
+| PUT | `/w/:ws/members/:id/shares` | `{ shares: [{ scopeType, scopeId, canEdit }] }` | `members.manage`. Guests only; replaces all shares |
+| GET | `/w/:ws/roles` | — | Members only |
+| POST | `/w/:ws/roles` | `{ name, kind, permissions }` | `roles.manage` |
+| PATCH | `/w/:ws/roles/:id` | `{ name?, permissions? }` | `roles.manage`. Not the owner role |
+| DELETE | `/w/:ws/roles/:id` | — | `roles.manage`. Custom roles nobody has |
+| GET | `/w/:ws/invites` | — | `members.manage`. Pending, unexpired invites |
+| POST | `/w/:ws/invites` | `{ email, roleId, shares? }` | `members.manage`. Returns `{ invite, link }`; the link is shown only once |
+| DELETE | `/w/:ws/invites/:id` | — | `members.manage` |
+| GET | `/invites/:token` | — | Public. `{ invite: { email, workspaceName, roleName } }` |
+| POST | `/invites/:token/accept` | — | Signed in with the invited email. Returns `{ workspaceId }` |
+
+## Live updates
+
+Open a WebSocket to `/api/w/:ws/live` (the session cookie authenticates it; close code `4401`
+means not allowed). The server sends one JSON message per change:
+
+```json
+{ "workspaceId": "…", "topic": "task", "ids": ["…"], "actorId": "…" }
+```
+
+Topics: `task`, `comment`, `structure`, `settings`, `members`, `views`. Guests receive
+`{ "topic": "…" }` only. Refetch what you show for that topic; the payload never contains data.
+
+## Health
+
+`GET /api/health` returns `{ "ok": true }` without auth. Docker Compose uses it.

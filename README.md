@@ -15,28 +15,35 @@ docker compose up -d
 Open <http://localhost:3000> and create an account. The first workspace is yours.
 
 A self-hosted Drippy is one image (started as the API and again as the worker) plus Postgres.
-Set `POSTGRES_PASSWORD`, `APP_URL` and, behind HTTPS, `SECURE_COOKIES=true` before you put it on a server.
+Before you put it on a server, read [Self-hosting](docs/self-hosting.md).
+
+## Documentation
+
+- [Self-hosting](docs/self-hosting.md): install, settings, upgrades, backups
+- [Development](docs/development.md): run it locally, tests, migrations
+- [Architecture](docs/architecture.md): how the pieces fit, and tenant isolation
+- [Data model](docs/data-model.md): every table, and how settings are inherited
+- [Permissions and guests](docs/permissions.md): roles, permissions, client guests
+- [API reference](docs/api.md): every route and live updates
+- [Changelog](CHANGELOG.md)
 
 ## Develop
 
-Node 24 and pnpm 12.
+Node 24, pnpm 12 and Docker.
 
 ```bash
 pnpm install
+```
+
+```bash
 docker compose up -d db
-pnpm --filter @drippy/api db:migrate
+```
+
+```bash
 pnpm dev
 ```
 
-The web app runs on <http://localhost:5173> and proxies `/api` to the API on port 3000.
-
-```bash
-pnpm test
-```
-
-```bash
-pnpm typecheck
-```
+The web app runs on <http://localhost:5173>. More in [Development](docs/development.md).
 
 ## How it fits together
 

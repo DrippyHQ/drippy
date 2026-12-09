@@ -1,0 +1,34 @@
+# Changelog
+
+All notable changes to Drippy. Each change updates this file in the same commit.
+Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## [Unreleased]
+
+### Added
+- Documentation in `docs/`: self-hosting, development, architecture, data model, permissions and
+  guests, API reference.
+
+### Changed
+- Guests can no longer list a workspace's roles or a Space's Drips (`404`).
+
+## [0.1.0] - 2026-12-09
+
+First version.
+
+### Added
+- Workspace › Space › Folder (nestable) › List › Task, with one level of subtasks.
+- Tasks in several Lists (behind the "Tasks in several Lists" Drip).
+- Statuses per Space with optional per-List override; tasks remap when a status set changes.
+- Custom fields: text, number, date, dropdown, labels, person, checkbox, URL.
+- Drips (per-Space feature toggles): priority, due dates, subtasks, custom fields, tasks in several
+  Lists, client guests.
+- List and Board views with saved filters, sort and grouping; drag and drop.
+- Comments and per-task history.
+- Roles and permissions stored as data; four built-in roles.
+- Client guests with view or edit access to shared Spaces, Folders or Lists.
+- Invite links.
+- Live updates over WebSocket via Postgres LISTEN/NOTIFY.
+- Background worker on a Postgres job queue (pg-boss).
+- Tenant isolation through a workspace-scoped data layer and composite foreign keys, with tests.
+- One container image (api, worker, migrate roles) and a Docker Compose file.
