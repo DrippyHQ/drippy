@@ -10,6 +10,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   guests, API reference.
 
 ### Changed
+- The repository moved to [DrippyHQ/drippy](https://github.com/DrippyHQ/drippy).
 - Guests can no longer list a workspace's roles or a Space's Drips (`404`).
 
 ## [0.1.0] - 2026-12-09

@@ -11,7 +11,7 @@ worker), plus Postgres.
 ## Install
 
 ```bash
-git clone https://github.com/rishabhchauhan421/drippy.git
+git clone https://github.com/DrippyHQ/drippy.git
 ```
 
 ```bash
