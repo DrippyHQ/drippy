@@ -1,0 +1,72 @@
+# Self-hosted Drippy: one image (API + worker), Postgres and S3-compatible storage.
+#   docker compose up -d          run everything on http://localhost:3000
+#   docker compose up -d db       just the database, for local development
+name: drippy
+
+x-drippy: &drippy
+  image: ${DRIPPY_IMAGE:-drippy:local}
+  build: .
+  restart: unless-stopped
+  environment:
+    DATABASE_URL: postgres://drippy:${POSTGRES_PASSWORD:-drippy}@db:5432/drippy
+    APP_URL: ${APP_URL:-http://localhost:3000}
+    SECURE_COOKIES: ${SECURE_COOKIES:-false}
+    S3_ENDPOINT: http://storage:9000
+    S3_BUCKET: drippy
+    S3_ACCESS_KEY: ${S3_ACCESS_KEY:-drippy}
+    S3_SECRET_KEY: ${S3_SECRET_KEY:-drippy-secret}
+  depends_on:
+    db:
+      condition: service_healthy
+
+services:
+  api:
+    <<: *drippy
+    command: ["api"]
+    ports:
+      - "${PORT:-3000}:3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  worker:
+    <<: *drippy
+    command: ["worker"]
+    depends_on:
+      api:
+        condition: service_healthy
+
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: drippy
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-drippy}
+      POSTGRES_DB: drippy
+    ports:
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
+    volumes:
+      - db:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U drippy -d drippy"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Attachments are not in v1 yet; storage is here so the shape of a
+  # self-hosted install does not change when they land.
+  storage:
+    image: minio/minio:latest
+    restart: unless-stopped
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY:-drippy}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:-drippy-secret}
+    volumes:
+      - storage:/data
+
+volumes:
+  db:
+  storage:

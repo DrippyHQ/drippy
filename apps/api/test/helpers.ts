@@ -1,0 +1,88 @@
+import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
+import { randomUUID } from 'node:crypto';
+import { buildServer } from '../src/server.ts';
+
+let app: FastifyInstance | undefined;
+export async function getApp() {
+  app ??= await buildServer({ logger: false });
+  return app;
+}
+
+/** A signed-in user who makes requests with their own session cookie. */
+export interface Client {
+  userId: string;
+  email: string;
+  cookie: string;
+  req(method: string, url: string, body?: unknown): Promise<LightMyRequestResponse>;
+  get<T = any>(url: string): Promise<T>;
+  post<T = any>(url: string, body?: unknown): Promise<T>;
+  patch<T = any>(url: string, body?: unknown): Promise<T>;
+  put<T = any>(url: string, body?: unknown): Promise<T>;
+  del<T = any>(url: string): Promise<T>;
+}
+
+export async function signup(name = 'Test'): Promise<Client> {
+  const a = await getApp();
+  const email = `${name.toLowerCase()}-${randomUUID().slice(0, 8)}@example.com`;
+  const res = await a.inject({ method: 'POST', url: '/api/auth/signup', payload: { email, name, password: 'correct horse battery' } });
+  if (res.statusCode !== 200) throw new Error(`signup failed: ${res.body}`);
+  const cookie = res.cookies.map((c) => `${c.name}=${c.value}`).join('; ');
+  const userId = res.json().user.id;
+  const req = (method: string, url: string, body?: unknown) =>
+    a.inject({ method: method as 'GET', url, headers: { cookie }, ...(body !== undefined ? { payload: body as object } : {}) });
+  const ok = async (method: string, url: string, body?: unknown) => {
+    const r = await req(method, url, body);
+    if (r.statusCode >= 300) throw new Error(`${method} ${url} -> ${r.statusCode} ${r.body}`);
+    return r.json();
+  };
+  return {
+    userId,
+    email,
+    cookie,
+    req,
+    get: (u) => ok('GET', u),
+    post: (u, b) => ok('POST', u, b ?? {}),
+    patch: (u, b) => ok('PATCH', u, b ?? {}),
+    put: (u, b) => ok('PUT', u, b ?? {}),
+    del: (u) => ok('DELETE', u),
+  };
+}
+
+/** A workspace with one of everything, owned by `owner`. */
+export async function seedWorkspace(owner: Client, name = 'Agency') {
+  const { workspace } = await owner.post('/api/workspaces', { name });
+  const w = `/api/w/${workspace.id}`;
+  const { space } = await owner.post(`${w}/spaces`, { name: 'Acme' });
+  const { folder } = await owner.post(`${w}/folders`, { name: 'Campaigns', spaceId: space.id });
+  const { list } = await owner.post(`${w}/lists`, { name: 'Spring launch', spaceId: space.id, folderId: folder.id });
+  const { list: otherList } = await owner.post(`${w}/lists`, { name: 'Internal', spaceId: space.id });
+  const { field } = await owner.post(`${w}/fields`, {
+    scopeType: 'space',
+    scopeId: space.id,
+    name: 'Channel',
+    type: 'dropdown',
+    config: { options: [{ id: 'ig', label: 'Instagram' }, { id: 'li', label: 'LinkedIn' }] },
+  });
+  const { task } = await owner.post(`${w}/tasks`, { listId: list.id, title: 'Write launch post', customValues: { [field.id]: 'ig' } });
+  const { task: subtask } = await owner.post(`${w}/tasks`, { listId: list.id, title: 'Draft copy', parentTaskId: task.id });
+  const { task: hiddenTask } = await owner.post(`${w}/tasks`, { listId: otherList.id, title: 'Internal budget' });
+  const { comment } = await owner.post(`${w}/tasks/${task.id}/comments`, { body: 'Looks good' });
+  const { views } = await owner.get(`${w}/lists/${list.id}/views`);
+  const { role } = await owner.post(`${w}/roles`, { name: 'Planner', kind: 'member', permissions: ['tasks.create'] });
+  const { invite } = await owner.post(`${w}/invites`, { email: 'someone@example.com', roleId: role.id });
+  const { members } = await owner.get(`${w}/members`);
+  return { workspace, w, space, folder, list, otherList, field, task, subtask, hiddenTask, comment, view: views[0], role, invite, member: members[0] };
+}
+
+export async function roleId(owner: Client, w: string, systemKey: string) {
+  const { roles } = await owner.get(`${w}/roles`);
+  return roles.find((r: any) => r.systemKey === systemKey).id as string;
+}
+
+/** Invites `user` to the workspace with a role (and guest shares) and accepts. */
+export async function join(owner: Client, w: string, user: Client, roleKey: string, shares: unknown[] = []) {
+  const rid = await roleId(owner, w, roleKey);
+  const { link } = await owner.post(`${w}/invites`, { email: user.email, roleId: rid, shares });
+  const token = link.split('/invite/')[1];
+  await user.post(`/api/invites/${token}/accept`);
+}

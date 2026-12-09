@@ -1,0 +1,14 @@
+{
+  "name": "drippy",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "packageManager": "pnpm@12.4.2",
+  "scripts": {
+    "dev": "pnpm --parallel -r dev",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "db:generate": "pnpm --filter @drippy/api db:generate",
+    "db:migrate": "pnpm --filter @drippy/api db:migrate"
+  }
+}

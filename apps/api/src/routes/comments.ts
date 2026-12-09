@@ -1,0 +1,51 @@
+import type { FastifyInstance } from 'fastify';
+import { and, eq } from 'drizzle-orm';
+import { z } from 'zod';
+import { createCommentSchema, updateCommentSchema } from '@drippy/shared';
+import { access, parse } from '../server.ts';
+import { comments } from '../db/schema.ts';
+import { forbidden, notFound } from '../lib/errors.ts';
+import { record } from '../data/activity.ts';
+import { loadTask } from './tasks.ts';
+
+const idParam = z.object({ id: z.uuid() });
+
+export function commentRoutes(app: FastifyInstance) {
+  app.post('/w/:ws/tasks/:id/comments', async (req) => {
+    const a = await access(req);
+    a.require('comments.create');
+    const { id } = parse(idParam, req.params);
+    const task = await loadTask(a, id);
+    const { body } = parse(createCommentSchema, req.body);
+    const comment = await a.ws.insert(comments, { taskId: task.id, authorId: a.userId, body });
+    await record(a, { objectType: 'task', objectId: task.id, action: 'commented', change: { commentId: comment.id } }, 'comment');
+    return { comment };
+  });
+
+  /** Only the author can edit a comment. */
+  app.patch('/w/:ws/comments/:id', async (req) => {
+    const a = await access(req);
+    const { id } = parse(idParam, req.params);
+    const { body } = parse(updateCommentSchema, req.body);
+    const existing = await a.ws.one(comments, eq(comments.id, id));
+    if (!existing) throw notFound();
+    await loadTask(a, existing.taskId);
+    if (existing.authorId !== a.userId) throw forbidden('Only the author can edit a comment');
+    const [comment] = await a.ws.update(comments, and(eq(comments.id, id))!, { body, editedAt: new Date() });
+    await record(a, { objectType: 'task', objectId: existing.taskId, action: 'comment_edited', change: { commentId: id } }, 'comment');
+    return { comment };
+  });
+
+  /** The author, or anyone who manages members, can delete a comment. */
+  app.delete('/w/:ws/comments/:id', async (req) => {
+    const a = await access(req);
+    const { id } = parse(idParam, req.params);
+    const existing = await a.ws.one(comments, eq(comments.id, id));
+    if (!existing) throw notFound();
+    await loadTask(a, existing.taskId);
+    if (existing.authorId !== a.userId && !a.can('members.manage')) throw forbidden();
+    await a.ws.delete(comments, eq(comments.id, id));
+    await record(a, { objectType: 'task', objectId: existing.taskId, action: 'comment_deleted', change: { commentId: id } }, 'comment');
+    return { ok: true };
+  });
+}
