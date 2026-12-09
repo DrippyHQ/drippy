@@ -8,6 +8,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 - Documentation in `docs/`: self-hosting, development, architecture, data model, permissions and
   guests, API reference.
+- `drippy admin` operator commands (`health`, `workspace:list|get|create|status|plan|export|import|delete`)
+  run from the container, with no HTTP route. See `docs/admin-commands.md`.
+- Workspace `status` (`active`, `read_only`, `suspended`) and plan limits on members and guests.
 
 ### Changed
 - The repository moved to [DrippyHQ/drippy](https://github.com/DrippyHQ/drippy).
