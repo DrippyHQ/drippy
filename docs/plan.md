@@ -37,6 +37,7 @@ DrippyHQ/drippy            public, AGPL-3.0, main is the default branch
 
 DrippyHQ/drippy-cloud      private, a git fork of drippy (upstream = DrippyHQ/drippy)
   everything above, kept identical to upstream, plus:
+  apps/console, apps/agent the Console and agent (already built in phase 2)
   ee/                      Drippy Commercial License, never published
     billing/               Razorpay subscriptions, Billing page, GST invoices, grace period
     cloud/                 plans and limits, staff (superadmin) with 2FA, staff audit log,
@@ -59,6 +60,41 @@ Rules:
   does nothing, so the public build is complete and fully tested.
 - **One image per edition.** The public repo builds the community image. The private repo builds the
   Drippy Cloud image (and, later, the enterprise image for paying self-hosters).
+
+## What lives where
+
+Rule: **what a single team needs to get its work done goes in drippy. Selling, operating at scale and
+enterprise control go in drippy-cloud.**
+
+| drippy (public, AGPL) | drippy-cloud (private fork) |
+| --- | --- |
+| Workspaces, Spaces, lists and the rest of the hierarchy | Custom Drips |
+| Tasks, subtasks, views (list, board, calendar) | Custom access control (custom roles) |
+| Custom fields and statuses | SSO (SAML, OIDC) |
+| Comments, mentions, attachments, notifications, search | Audit logs (admin and staff) |
+| Built-in roles and client guests | Cloud signup and multi-tenant management |
+| Built-in Drips | Razorpay billing, plans and limits, GST invoices, grace period |
+| REST API, webhooks, live updates | Staff superadmin with 2FA |
+| MCP server, n8n and Make, other integrations | Licence server and the enterprise image |
+| Importers (ClickUp, Asana, Trello) and export | Drippy Console and agent (fleet upgrades, backups, installer) |
+| Sign-up, password reset, email verification, 2FA for every user | Advanced reporting |
+| Docker Compose self-hosting and `drippy admin` commands | |
+| Docs, and the extension points the fork plugs into | |
+
+Items that need a call (the rule doesn't settle them):
+
+- **2FA for every user** goes in drippy. It is basic account security, so locking it behind a plan
+  would hurt self-hosters. Only the staff-only 2FA policy stays in the fork.
+- **The Console and agent** move to drippy-cloud, which drops the earlier idea of a public self-host
+  Console. A single self-hosted instance still upgrades with Compose and backs up with
+  `drippy admin workspace:export` and its own database dumps. That is enough for one team, but the docs
+  must say so clearly.
+- **Agency features** (client portal, billable time, approvals) are what agencies pay for, but by the
+  rule they are "a single team getting work done". Recommended: the client portal goes in drippy (it
+  builds on guests), billable time and approvals go in drippy-cloud as paid features. This is Rishabh's
+  call.
+- **Advanced reporting** is not in the list Rishabh saw. Recommended: drippy-cloud, with simple
+  counts and charts in drippy.
 
 ## Extension points in the core
 
@@ -121,8 +157,8 @@ Recommended fix:
 | Staff with 2FA, staff audit log, admin page (`cloud/staff.ts`, `routes/admin.ts`, `totp.ts`, `crypto.ts`) | Fork `ee/cloud` and `ee/audit`. The TOTP code also goes to the core, because 2FA for every user is basic security and stays free |
 | Plans and limits (`cloud/plans.ts`) | Fork `ee/cloud`, through `limits.provider`. Prices are still placeholders (Team ₹2,999, Business ₹7,999) |
 | Cells and cloud workspaces (`cloud/workspaces.ts`, migration 0002) | Dropped for now. Drippy Cloud is one multi-tenant deployment of the app, where signup creates a workspace directly. Cells come back only if one database is outgrown |
-| Console API, web UI, agent, protocol, installer, S3 backups | Become the **self-host Console**, a public AGPL repo (`DrippyHQ/drippy-console`) for people who run several instances or want upgrades and backups from a browser. Not needed for one self-hosted instance, which uses Docker Compose and the docs. Can wait until after launch |
-| Console accounts, sessions, set-password links | Stay with the self-host Console |
+| Console API, web UI, agent, protocol, installer, S3 backups | Stay in drippy-cloud as the Console, for running Drippy Cloud and, later, for enterprise customers with several instances. No public self-host Console |
+| Console accounts, sessions, set-password links | Stay with the Console in drippy-cloud |
 
 ## Licences and contributions
 
@@ -204,7 +240,7 @@ Drips. First ones: the MCP server, n8n and Make, then Slack and Google Calendar.
 | 8 | Marketing site, always-free page, pricing | Ready for launch |
 | 9 | Public launch: open the repo, launch post, Product Hunt and communities, bounties | Growth |
 | 10 | Enterprise image and licence server, when self-hosters ask to pay | Not before it is needed |
-| Later | Self-host Console as its own public repo; SSO; Dedicated plans; partner accounts | Phase 3 of the old plan |
+| Later | SSO; Dedicated plans; partner accounts | Phase 3 of the old plan |
 
 ## Open decisions for Rishabh
 
@@ -212,7 +248,8 @@ Drips. First ones: the MCP server, n8n and Make, then Slack and Google Calendar.
    name and leave drippy-cloud as it is.
 2. **CLA**: CLA Assistant with Apache-style individual and corporate CLAs (recommended).
 3. **The always-free list above**: anything to add or move to paid before it is published.
-4. **Self-host Console**: separate public repo after launch (recommended), or park it.
+4. **The split in "What lives where"**: agency features and advanced reporting, and confirming the
+   Console stays private.
 5. **Cells**: drop them for now and run Drippy Cloud as one multi-tenant deployment (recommended).
 6. **Prices** for Drippy Cloud plans and, later, self-host keys.
 7. **Marketing site tool and domain.**
