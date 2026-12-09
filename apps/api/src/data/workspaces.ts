@@ -40,7 +40,7 @@ export async function createSpace(ws: Scoped, input: { name: string; color?: str
 export async function createList(
   ws: Scoped,
   input: { name: string; spaceId: string; folderId: string | null; position: string },
-  userId: string,
+  userId: string | null,
 ) {
   const list = await ws.insert(lists, input);
   const first = between(null, null);
@@ -53,18 +53,27 @@ export async function createList(
 
 /** Creates a workspace with the system roles, its owner, and a starter Space and List. */
 export async function createWorkspace(userId: string, name: string) {
+  return (await seedWorkspace(name, userId)).workspace;
+}
+
+/**
+ * Creates a workspace with the system roles and a starter Space and List.
+ * With an owner it also adds them as a member; without one (the admin
+ * commands) the caller invites the owner instead. Returns the owner role id.
+ */
+export async function seedWorkspace(name: string, ownerUserId: string | null, extra: Partial<typeof workspaces.$inferInsert> = {}) {
   return db.transaction(async (tx) => {
-    const [workspace] = await tx.insert(workspaces).values({ name }).returning();
+    const [workspace] = await tx.insert(workspaces).values({ ...extra, name }).returning();
     const ws = scoped(workspace!.id, tx as never);
     const roleRows = await ws.insertMany(
       roles,
       SYSTEM_ROLES.map((r) => ({ systemKey: r.key, name: r.name, kind: r.kind, permissions: [...r.permissions] })),
     );
     const owner = roleRows.find((r) => r.systemKey === 'owner')!;
-    await ws.insert(members, { userId, roleId: owner.id });
+    if (ownerUserId) await ws.insert(members, { userId: ownerUserId, roleId: owner.id });
     const space = await createSpace(ws, { name: 'Clients', position: between(null, null) });
-    await createList(ws, { name: 'Getting started', spaceId: space.id, folderId: null, position: between(null, null) }, userId);
-    return workspace!;
+    await createList(ws, { name: 'Getting started', spaceId: space.id, folderId: null, position: between(null, null) }, ownerUserId);
+    return { workspace: workspace!, ownerRoleId: owner.id };
   });
 }
 

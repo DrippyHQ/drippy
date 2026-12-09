@@ -9,6 +9,7 @@ import { SESSION_COOKIE, userForToken, type SessionUser } from './auth/sessions.
 import { loadAccess, type Access } from './data/access.ts';
 import { HttpError, badRequest, unauthorized } from './lib/errors.ts';
 import { config } from './config.ts';
+import { health } from './data/admin.ts';
 import { authRoutes } from './routes/auth.ts';
 import { workspaceRoutes } from './routes/workspaces.ts';
 import { structureRoutes } from './routes/structure.ts';
@@ -38,14 +39,20 @@ export function requireUser(req: FastifyRequest): SessionUser {
 }
 
 const wsParams = z.object({ ws: z.uuid() });
+const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 /** Loads the caller's access to the workspace in the `:ws` route parameter. */
 export async function access(req: FastifyRequest): Promise<Access> {
   if (req.accessCache) return req.accessCache;
   const user = requireUser(req);
   const { ws } = parse(wsParams, req.params);
-  req.accessCache = await loadAccess(user.id, ws);
-  return req.accessCache;
+  const a = await loadAccess(user.id, ws);
+  if (a.workspaceStatus === 'suspended')
+    throw new HttpError(423, 'This workspace is suspended. Contact the person who manages your Drippy hosting.', 'workspace_suspended');
+  if (a.workspaceStatus === 'read_only' && !READ_METHODS.has(req.method))
+    throw new HttpError(423, 'This workspace is read-only right now, so changes are not saved.', 'workspace_read_only');
+  req.accessCache = a;
+  return a;
 }
 
 export async function buildServer(opts: { logger?: boolean } = {}) {
@@ -73,7 +80,7 @@ export async function buildServer(opts: { logger?: boolean } = {}) {
     return reply.status(500).send({ error: 'Something went wrong' });
   });
 
-  app.get('/api/health', async () => ({ ok: true }));
+  app.get('/api/health', async () => health());
 
   await app.register(
     async (api) => {
