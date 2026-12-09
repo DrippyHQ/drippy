@@ -8,7 +8,7 @@ export const config = {
   databaseUrl: env('DATABASE_URL', 'postgres://drippy:drippy@localhost:5432/drippy'),
   dbPoolSize: Number(env('DB_POOL_SIZE', '10')),
   port: Number(env('PORT', '3000')),
-  host: env('HOST', '0.0.0.0'),
+  host: env('HOST', '127.0.0.1'),
   /** Public URL of the app, used in invite links. */
   appUrl: env('APP_URL', 'http://localhost:5173'),
   /** Secure cookies need HTTPS; off for local development. */
@@ -16,8 +16,4 @@ export const config = {
   /** Built web app to serve, if any (set in the container image). */
   webDist: process.env.WEB_DIST,
   sessionDays: 30,
-  s3: {
-    endpoint: process.env.S3_ENDPOINT,
-    bucket: process.env.S3_BUCKET,
-  },
 };

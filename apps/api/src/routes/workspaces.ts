@@ -22,6 +22,8 @@ export function workspaceRoutes(app: FastifyInstance) {
         roleName: a.roleName,
         isGuest: a.isGuest,
         permissions: [...a.permissions],
+        /** For guests, the Lists they may edit tasks in; null for members. */
+        editableListIds: a.editableListIds ? [...a.editableListIds] : null,
       },
     };
   });

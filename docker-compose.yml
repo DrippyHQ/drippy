@@ -1,4 +1,5 @@
-# Self-hosted Drippy: one image (API + worker), Postgres and S3-compatible storage.
+# Self-hosted Drippy: one image (run as API and as worker) plus Postgres.
+# S3-compatible storage joins when attachments land; nothing in v1 stores files.
 #   docker compose up -d          run everything on http://localhost:3000
 #   docker compose up -d db       just the database, for local development
 name: drippy
@@ -11,10 +12,6 @@ x-drippy: &drippy
     DATABASE_URL: postgres://drippy:${POSTGRES_PASSWORD:-drippy}@db:5432/drippy
     APP_URL: ${APP_URL:-http://localhost:3000}
     SECURE_COOKIES: ${SECURE_COOKIES:-false}
-    S3_ENDPOINT: http://storage:9000
-    S3_BUCKET: drippy
-    S3_ACCESS_KEY: ${S3_ACCESS_KEY:-drippy}
-    S3_SECRET_KEY: ${S3_SECRET_KEY:-drippy-secret}
   depends_on:
     db:
       condition: service_healthy
@@ -55,18 +52,5 @@ services:
       timeout: 3s
       retries: 10
 
-  # Attachments are not in v1 yet; storage is here so the shape of a
-  # self-hosted install does not change when they land.
-  storage:
-    image: minio/minio:latest
-    restart: unless-stopped
-    command: ["server", "/data", "--console-address", ":9001"]
-    environment:
-      MINIO_ROOT_USER: ${S3_ACCESS_KEY:-drippy}
-      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:-drippy-secret}
-    volumes:
-      - storage:/data
-
 volumes:
   db:
-  storage:

@@ -1,0 +1,181 @@
+import type { ViewConfig } from '@drippy/shared';
+import type { ListMeta, Member, Task } from './api.ts';
+
+export const PRIORITY_META = {
+  urgent: { label: 'Urgent', color: '#d64545', rank: 0 },
+  high: { label: 'High', color: '#e8833a', rank: 1 },
+  normal: { label: 'Normal', color: '#4a7bd0', rank: 2 },
+  low: { label: 'Low', color: '#9aa3b2', rank: 3 },
+} as const;
+
+/** Value of a task for a view field key: 'status', 'priority', 'assignee', 'due', 'title', or 'cf:<id>'. */
+function valueOf(task: Task, field: string): unknown {
+  switch (field) {
+    case 'status':
+      return task.statusId;
+    case 'priority':
+      return task.priority;
+    case 'assignee':
+      return task.assigneeIds;
+    case 'due':
+      return task.dueDate;
+    case 'title':
+      return task.title;
+    default:
+      return field.startsWith('cf:') ? task.customValues[field.slice(3)] : undefined;
+  }
+}
+
+const isEmpty = (v: unknown) => v === null || v === undefined || v === '' || (Array.isArray(v) && v.length === 0);
+
+export function applyFilters(tasks: Task[], config: ViewConfig): Task[] {
+  return tasks.filter((t) =>
+    config.filters.every((f) => {
+      const v = valueOf(t, f.field);
+      switch (f.op) {
+        case 'empty':
+          return isEmpty(v);
+        case 'not_empty':
+          return !isEmpty(v);
+        case 'is':
+          return Array.isArray(v) ? v.includes(f.value) : v === f.value;
+        case 'is_not':
+          return Array.isArray(v) ? !v.includes(f.value) : v !== f.value;
+        case 'contains':
+          return String(v ?? '').toLowerCase().includes(String(f.value ?? '').toLowerCase());
+        case 'before':
+          return !isEmpty(v) && String(v) < String(f.value);
+        case 'after':
+          return !isEmpty(v) && String(v) > String(f.value);
+      }
+    }),
+  );
+}
+
+export function sortTasks(tasks: Task[], config: ViewConfig, meta: ListMeta): Task[] {
+  const byPosition = (a: Task, b: Task) => (a.position < b.position ? -1 : a.position > b.position ? 1 : 0);
+  if (!config.sort) return [...tasks].sort(byPosition);
+  const { field, dir } = config.sort;
+  const statusRank = new Map(meta.statuses.map((s, i) => [s.id, i]));
+  const key = (t: Task): string | number | null => {
+    if (field === 'status') return statusRank.get(t.statusId) ?? 99;
+    if (field === 'priority') return t.priority ? PRIORITY_META[t.priority].rank : 9;
+    const v = valueOf(t, field);
+    if (isEmpty(v)) return null;
+    return typeof v === 'number' ? v : String(v).toLowerCase();
+  };
+  return [...tasks].sort((a, b) => {
+    const ka = key(a);
+    const kb = key(b);
+    if (ka === kb) return byPosition(a, b);
+    if (ka === null) return 1; // empty values last either way
+    if (kb === null) return -1;
+    return (ka < kb ? -1 : 1) * (dir === 'asc' ? 1 : -1);
+  });
+}
+
+export interface Group {
+  key: string;
+  label: string;
+  color?: string;
+  /** What to set on a task dropped into this group. */
+  patch: Record<string, unknown> | null;
+  tasks: Task[];
+}
+
+export function groupTasks(tasks: Task[], groupBy: string | null, meta: ListMeta, members: Member[]): Group[] {
+  if (!groupBy) return [{ key: 'all', label: 'All tasks', patch: null, tasks }];
+  if (groupBy === 'status') {
+    return meta.statuses.map((s) => ({
+      key: s.id,
+      label: s.name,
+      color: s.color,
+      patch: { statusId: s.id },
+      tasks: tasks.filter((t) => t.statusId === s.id),
+    }));
+  }
+  if (groupBy === 'priority') {
+    const groups: Group[] = (Object.keys(PRIORITY_META) as (keyof typeof PRIORITY_META)[]).map((p) => ({
+      key: p,
+      label: PRIORITY_META[p].label,
+      color: PRIORITY_META[p].color,
+      patch: { priority: p },
+      tasks: tasks.filter((t) => t.priority === p),
+    }));
+    groups.push({ key: 'none', label: 'No priority', patch: { priority: null }, tasks: tasks.filter((t) => !t.priority) });
+    return groups;
+  }
+  if (groupBy === 'assignee') {
+    const groups: Group[] = members
+      .filter((m) => tasks.some((t) => t.assigneeIds.includes(m.userId)))
+      .map((m) => ({ key: m.userId, label: m.name, patch: { assigneeIds: [m.userId] }, tasks: tasks.filter((t) => t.assigneeIds.includes(m.userId)) }));
+    groups.push({ key: 'none', label: 'Unassigned', patch: { assigneeIds: [] }, tasks: tasks.filter((t) => !t.assigneeIds.length) });
+    return groups;
+  }
+  if (groupBy.startsWith('cf:')) {
+    const field = meta.fields.find((f) => f.id === groupBy.slice(3));
+    if (field?.type === 'dropdown') {
+      const groups: Group[] = (field.config.options ?? []).map((o) => ({
+        key: o.id,
+        label: o.label,
+        color: o.color,
+        patch: { customValues: { [field.id]: o.id } },
+        tasks: tasks.filter((t) => t.customValues[field.id] === o.id),
+      }));
+      groups.push({
+        key: 'none',
+        label: `No ${field.name}`,
+        patch: { customValues: { [field.id]: null } },
+        tasks: tasks.filter((t) => !t.customValues[field.id]),
+      });
+      return groups;
+    }
+  }
+  return [{ key: 'all', label: 'All tasks', patch: null, tasks }];
+}
+
+export function groupOptions(meta: ListMeta) {
+  const opts = [
+    { value: '', label: 'None' },
+    { value: 'status', label: 'Status' },
+    { value: 'assignee', label: 'Assignee' },
+  ];
+  if (meta.drips.priority) opts.push({ value: 'priority', label: 'Priority' });
+  for (const f of meta.fields) if (f.type === 'dropdown') opts.push({ value: `cf:${f.id}`, label: f.name });
+  return opts;
+}
+
+export function sortOptions(meta: ListMeta) {
+  const opts = [
+    { value: '', label: 'Manual order' },
+    { value: 'title', label: 'Name' },
+    { value: 'status', label: 'Status' },
+  ];
+  if (meta.drips.priority) opts.push({ value: 'priority', label: 'Priority' });
+  if (meta.drips.due_dates) opts.push({ value: 'due', label: 'Due date' });
+  for (const f of meta.fields) if (['text', 'number', 'date'].includes(f.type)) opts.push({ value: `cf:${f.id}`, label: f.name });
+  return opts;
+}
+
+export function initials(name: string) {
+  return name
+    .split(/\s+/)
+    .map((p) => p[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
+}
+
+export function formatDue(date: string | null) {
+  if (!date) return '';
+  const d = new Date(`${date}T00:00:00`);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const days = Math.round((d.getTime() - today.getTime()) / 86_400_000);
+  if (days === 0) return 'Today';
+  if (days === 1) return 'Tomorrow';
+  if (days === -1) return 'Yesterday';
+  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
+export const isOverdue = (date: string | null) => !!date && date < new Date().toISOString().slice(0, 10);

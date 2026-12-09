@@ -1,0 +1,60 @@
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { createBrowserRouter, Navigate, RouterProvider } from 'react-router';
+import './styles.css';
+import { ApiError } from './lib/api.ts';
+import { useSession } from './lib/queries.ts';
+import { AuthPage } from './pages/AuthPage.tsx';
+import { InvitePage } from './pages/InvitePage.tsx';
+import { NewWorkspacePage } from './pages/NewWorkspacePage.tsx';
+import { WorkspaceLayout, WorkspaceHome } from './pages/WorkspaceLayout.tsx';
+import { ListPage } from './pages/ListPage.tsx';
+import { MembersPage } from './pages/MembersPage.tsx';
+import { RolesPage } from './pages/RolesPage.tsx';
+import { SpaceSettingsPage } from './pages/SpaceSettingsPage.tsx';
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 30_000,
+      retry: (n, err) => !(err instanceof ApiError && err.status < 500) && n < 2,
+    },
+  },
+});
+
+function Home() {
+  const { data, isLoading, error } = useSession();
+  if (isLoading) return <div className="center muted">Loading…</div>;
+  if (error || !data) return <Navigate to="/login" replace />;
+  const first = data.workspaces[0];
+  return <Navigate to={first ? `/w/${first.id}` : '/new'} replace />;
+}
+
+const router = createBrowserRouter([
+  { path: '/', element: <Home /> },
+  { path: '/login', element: <AuthPage mode="login" /> },
+  { path: '/signup', element: <AuthPage mode="signup" /> },
+  { path: '/invite/:token', element: <InvitePage /> },
+  { path: '/new', element: <NewWorkspacePage /> },
+  {
+    path: '/w/:ws',
+    element: <WorkspaceLayout />,
+    children: [
+      { index: true, element: <WorkspaceHome /> },
+      { path: 'l/:list', element: <ListPage /> },
+      { path: 'settings/members', element: <MembersPage /> },
+      { path: 'settings/roles', element: <RolesPage /> },
+      { path: 'settings/spaces/:space', element: <SpaceSettingsPage /> },
+    ],
+  },
+  { path: '*', element: <Navigate to="/" replace /> },
+]);
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>
+  </StrictMode>,
+);
