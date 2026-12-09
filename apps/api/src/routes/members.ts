@@ -16,6 +16,7 @@ import { newToken, sha256 } from '../auth/sessions.ts';
 import { validateShares, type Access } from '../data/access.ts';
 import { publish } from '../lib/realtime.ts';
 import { record } from '../data/activity.ts';
+import { requireSeat } from '../data/limits.ts';
 import { config } from '../config.ts';
 
 const idParam = z.object({ id: z.uuid() });
@@ -72,7 +73,8 @@ export function memberRoutes(app: FastifyInstance) {
     const { roleId } = parse(updateMemberSchema, req.body);
     const member = await a.ws.one(members, eq(members.id, id));
     if (!member) throw notFound();
-    await assertCanAssign(a, roleId);
+    const newRole = await assertCanAssign(a, roleId);
+    if (newRole.kind !== (await roleById(a, member.roleId)).kind) await requireSeat(a.ws, newRole.kind);
     const { ownerRoleId, count } = await ownerCount(a);
     if (member.roleId === ownerRoleId) {
       await assertCanAssign(a, ownerRoleId);
@@ -186,6 +188,7 @@ export function memberRoutes(app: FastifyInstance) {
     const body = parse(createInviteSchema, req.body);
     const role = await assertCanAssign(a, body.roleId);
     if (role.kind === 'guest') await validateShares(a.ws, body.shares);
+    await requireSeat(a.ws, role.kind);
     const token = newToken();
     const invite = await a.ws.insert(invites, {
       email: body.email.toLowerCase(),

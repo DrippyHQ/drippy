@@ -4,17 +4,26 @@ import { runMigrations } from './migrate.ts';
 import { startListening } from './lib/realtime.ts';
 import { pool } from './db/client.ts';
 import { config } from './config.ts';
+import { adminMain } from './admin.ts';
 
 /**
- * One image, three roles:
+ * One image, four roles:
  *   api      serve the HTTP API, the WebSocket and (in the image) the web app
  *   worker   run background jobs
  *   migrate  apply database migrations and exit
+ *   admin    run one operator command and exit (see src/admin.ts)
  * `api` and `worker` also apply migrations on start unless MIGRATE=false.
  */
 const role = process.argv[2] ?? process.env.DRIPPY_ROLE ?? 'api';
 
 async function main() {
+  if (role === 'admin') {
+    // Never migrates: the operator runs `migrate` on purpose, after a backup.
+    const code = await adminMain(process.argv.slice(3));
+    await pool.end();
+    process.exit(code);
+  }
+
   if (role === 'migrate' || process.env.MIGRATE !== 'false') {
     await runMigrations();
     if (role === 'migrate') {
@@ -33,7 +42,7 @@ async function main() {
   } else if (role === 'worker') {
     stops.push(await startWorker(console));
   } else {
-    throw new Error(`Unknown role "${role}". Use api, worker or migrate.`);
+    throw new Error(`Unknown role "${role}". Use api, worker, migrate or admin.`);
   }
 
   const shutdown = async () => {

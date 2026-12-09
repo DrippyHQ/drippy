@@ -66,9 +66,32 @@ export const sessions = pgTable(
   (t) => [index('sessions_user_idx').on(t.userId)],
 );
 
+/**
+ * Plan limits a hosting operator (Drippy Cloud, a partner) can set on a
+ * workspace. A missing key means "no limit". Self-hosted workspaces have none.
+ */
+export interface WorkspaceLimits {
+  /** Members, counting pending member invites. Guests are not counted. */
+  maxMembers?: number;
+  /** Guests, counting pending guest invites. */
+  maxGuests?: number;
+}
+
+export const WORKSPACE_STATUSES = ['active', 'read_only', 'suspended'] as const;
+export type WorkspaceStatus = (typeof WORKSPACE_STATUSES)[number];
+
 export const workspaces = pgTable('workspaces', {
   id: pk(),
   name: text('name').notNull(),
+  /**
+   * Set by the operator through the admin commands, never by members.
+   * read_only: everyone can read, nobody can change anything.
+   * suspended: nobody can open the workspace.
+   */
+  status: text('status', { enum: WORKSPACE_STATUSES }).notNull().default('active'),
+  /** Free-form plan name from the operator, e.g. "free" or "team". Display only. */
+  plan: text('plan'),
+  limits: jsonb('limits').$type<WorkspaceLimits>().notNull().default({}),
   createdAt: createdAt(),
 });
 

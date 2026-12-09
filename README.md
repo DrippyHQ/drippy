@@ -41,7 +41,7 @@ pnpm typecheck
 ## How it fits together
 
 ```
-apps/api         Fastify API, worker and migrations: one image, three roles (api | worker | migrate)
+apps/api         Fastify API, worker, migrations and admin commands: one image, four roles (api | worker | migrate | admin)
 apps/web         React + Vite + TanStack Query
 packages/shared  Permissions, Drips, field types and request schemas used by both
 ```
@@ -55,6 +55,18 @@ packages/shared  Permissions, Drips, field types and request schemas used by bot
 - **Metadata-driven.** Statuses (per Space, a List can override), custom fields (8 types), saved views,
   roles and permissions, and Drips (per-Space feature toggles) are all rows in the database.
 - **Positions** use fractional keys, so reordering writes one row. **Ids** are UUIDv7.
+
+## Running Drippy for other people
+
+Hosting operators (Drippy Cloud, partners, a self-hoster with several teams) manage workspaces with
+`drippy admin`: create a workspace for an owner, set it read-only or suspended, set plan limits on members
+and guests, and export or import a whole workspace to move or back it up.
+
+```bash
+docker compose run --rm api admin workspace:list
+```
+
+See [docs/admin-commands.md](docs/admin-commands.md).
 
 ## v1 scope
 

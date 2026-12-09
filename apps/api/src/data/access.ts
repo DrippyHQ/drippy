@@ -1,7 +1,8 @@
 import { eq, inArray } from 'drizzle-orm';
 import type { Permission } from '@drippy/shared';
 import { scoped, type Scoped } from './scoped.ts';
-import { folders, guestShares, lists, members, roles, spaces } from '../db/schema.ts';
+import { db } from '../db/client.ts';
+import { folders, guestShares, lists, members, roles, spaces, workspaces, type WorkspaceStatus } from '../db/schema.ts';
 import { forbidden, notFound } from '../lib/errors.ts';
 
 /**
@@ -16,6 +17,8 @@ export interface Access {
   memberId: string;
   roleId: string;
   roleName: string;
+  /** Set by the operator; see workspaces.status. */
+  workspaceStatus: WorkspaceStatus;
   isGuest: boolean;
   permissions: Set<string>;
   /** null means every List in the workspace. */
@@ -37,6 +40,8 @@ export async function loadAccess(userId: string, workspaceId: string): Promise<A
   if (!member) throw notFound('Workspace not found');
   const role = await ws.one(roles, eq(roles.id, member.roleId));
   if (!role) throw notFound('Workspace not found');
+  const [workspace] = await db.select({ status: workspaces.status }).from(workspaces).where(eq(workspaces.id, workspaceId));
+  if (!workspace) throw notFound('Workspace not found');
 
   const isGuest = role.kind === 'guest';
   const permissions = new Set<string>(role.permissions);
@@ -61,6 +66,7 @@ export async function loadAccess(userId: string, workspaceId: string): Promise<A
     memberId: member.id,
     roleId: role.id,
     roleName: role.name,
+    workspaceStatus: workspace.status,
     isGuest,
     permissions,
     visibleListIds,
