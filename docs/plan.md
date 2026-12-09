@@ -33,7 +33,6 @@ DrippyHQ/drippy            public, AGPL-3.0, main is the default branch
   apps/web                 React app
   packages/shared          schemas, permissions, Drips, field types
   packages/integrations/   one package per integration
-  src/extensions           the extension points (see below); empty by default
 
 DrippyHQ/drippy-cloud      private, a git fork of drippy (upstream = DrippyHQ/drippy)
   everything above, kept identical to upstream, plus:
@@ -46,18 +45,19 @@ DrippyHQ/drippy-cloud      private, a git fork of drippy (upstream = DrippyHQ/dr
     drips/                 Custom Drips (config-only on shared cloud)
     audit/                 audit log for workspace admins
     sso/                   SAML and OIDC sign-in (later)
+    mcp/                   the MCP server for Claude and other assistants
     license/               licence keys for paid self-hosting (later)
-  ee/register.ts           the one file that plugs ee/ into the extension points
+  ee/register.ts           the one file that wires ee/ into the core's start-up
   license-server/          sells and checks self-host keys (only when needed)
 ```
 
 Rules:
 
-- **The fork changes core files as little as possible.** All paid code lives under `ee/`. It plugs into
-  the core only through extension points and one registration file. A merge from upstream should
-  touch nothing under `ee/` and almost nothing outside it.
-- **The core works on its own.** It never refers to `ee/`. Every extension point has a default that
-  does nothing, so the public build is complete and fully tested.
+- **Paid code lives under `ee/` wherever it can.** Where it has to reach into the core (routes,
+  settings pages, permission checks, sign-in, limits), the fork edits core files directly. Each such
+  edit is kept small and marked with a `// drippy-cloud:` comment so it is easy to find at merge time.
+- **The core works on its own.** It never refers to `ee/` and has no hooks for it, so the public build
+  is complete and fully tested.
 - **One image per edition.** The public repo builds the community image. The private repo builds the
   Drippy Cloud image (and, later, the enterprise image for paying self-hosters).
 
@@ -75,11 +75,11 @@ enterprise control go in drippy-cloud.**
 | Built-in roles and client guests | Cloud signup and multi-tenant management |
 | Built-in Drips | Razorpay billing, plans and limits, GST invoices, grace period |
 | REST API, webhooks, live updates | Staff superadmin with 2FA |
-| MCP server, n8n and Make, other integrations | Licence server and the enterprise image |
+| n8n and Make, other integrations | MCP server |
 | Importers (ClickUp, Asana, Trello) and export | Drippy Console and agent (fleet upgrades, backups, installer) |
 | Sign-up, password reset, email verification, 2FA for every user | Advanced reporting |
 | Docker Compose self-hosting and `drippy admin` commands | |
-| Docs, and the extension points the fork plugs into | |
+| Docs | Licence server and the enterprise image |
 
 Items that need a call (the rule doesn't settle them):
 
@@ -96,25 +96,24 @@ Items that need a call (the rule doesn't settle them):
 - **Advanced reporting** is not in the list Rishabh saw. Recommended: drippy-cloud, with simple
   counts and charts in drippy.
 
-## Extension points in the core
+## Hooks live in the fork, not the core
 
-These keep merge conflicts small. They are open-source, generic and useful to anyone who extends
-Drippy, so they belong in the core:
+Rishabh decided (9 December 2026) that the hooks and plugin slots the paid code needs live in the
+private fork, not in the public core. The core stays free of anything that exists only to serve the
+paid edition.
 
-| Extension point | What it lets the fork add |
-| --- | --- |
-| `registerRoutes(app)` | Extra API routes (billing, staff admin, SSO callbacks) |
-| `settingsPages` and `adminPages` | Extra pages in Settings and the admin area of the web app |
-| `permissions.extend()` | Custom roles and extra permission checks |
-| `drips.register()` | Custom Drips |
-| `events.on(...)` | React to workspace created, member added, plan changed, task events (for billing seats and audit) |
-| `limits.provider` | Plan limits per workspace (the core default is "no limits") |
-| `auth.providers` | Extra sign-in methods (SSO) |
-| `migrations.paths` | Extra database migrations in their own folder, run after the core ones |
-| `web/extensions.ts` | One file the web app reads to find extra pages and menu items |
+**The cost:** the fork patches core files (the route list, the settings menu, the permission check,
+the sign-in flow, the migration runner), so a weekly upstream merge will conflict whenever the core
+changes one of those files. Expect a few conflicts most weeks, more during big core refactors.
 
-Add an extension point only when the fork needs one, in a normal public PR, with a test. Never patch
-a core file in the fork when an extension point would do.
+To keep that manageable:
+
+- Patch each core file in one small, clearly marked block (`// drippy-cloud: start` …
+  `// drippy-cloud: end`), and call into `ee/` from there rather than writing logic inline.
+- Keep the patched files few. CI in the fork lists every core file that differs from upstream, so the
+  list stays visible.
+- If one file keeps conflicting, revisit the decision for that one spot: a single generic hook in the
+  core can be cheaper than resolving the same conflict every week.
 
 ## Keeping the fork in sync
 
@@ -123,12 +122,10 @@ a core file in the fork when an extension point would do.
 - **Merge cadence.** Merge upstream `main` into the fork's `main` **every week**, and **the same day**
   for a security fix. A bot (a scheduled GitHub Action) opens the merge PR; CI must pass before it is
   merged. Small, frequent merges stay easy; monthly ones do not.
-- **CI in the fork runs both test suites**: the core tests unchanged, then the `ee/` tests. If a merge
-  breaks `ee/`, fix it in `ee/` or add an extension point upstream, not by editing core files in the
-  fork.
-- **Track drift.** CI lists the core files the fork has changed against upstream. The target is zero
-  apart from `ee/register.ts` and the build files. Anything else is a candidate for a new extension
-  point.
+- **CI in the fork runs both test suites**: the core tests, then the `ee/` tests. A merge PR is only
+  merged when both pass.
+- **Track drift.** CI lists the core files the fork has changed against upstream, with the number of
+  marked blocks in each. Review the list monthly and shrink it where possible.
 - **Releases.** The core tags a version; the fork tags the same version plus a suffix
   (`1.4.0` → `1.4.0-cloud.1`) after merging it, so it is always clear which core a cloud build contains.
 - **Migrations.** Core and `ee/` migrations live in separate folders with separate history tables, so
@@ -146,8 +143,8 @@ Recommended fix:
 1. Rename the current repo to `drippy-cloud-legacy` and archive it after the move.
 2. Create a new private `DrippyHQ/drippy-cloud` as a copy of the core (SHA-1), with the core added as
    the `upstream` remote.
-3. Move the phase-2 code into its `ee/` folder (table below), adapting it to the core's extension
-   points instead of the Console's own server.
+3. Move the phase-2 code into its `ee/` folder (table below), wiring it into the core with small
+   marked patches instead of the Console's own server.
 
 ## What happens to the phase-2 code in drippy-cloud
 
@@ -155,7 +152,7 @@ Recommended fix:
 | --- | --- |
 | Razorpay subscriptions, webhooks, Billing page, GST invoices, grace period (`cloud/billing.ts`, `cloud/razorpay.ts`, `routes/billing.ts`, Billing and Invoice pages, migration 0003) | Fork `ee/billing`, billing workspaces directly instead of through cells |
 | Staff with 2FA, staff audit log, admin page (`cloud/staff.ts`, `routes/admin.ts`, `totp.ts`, `crypto.ts`) | Fork `ee/cloud` and `ee/audit`. The TOTP code also goes to the core, because 2FA for every user is basic security and stays free |
-| Plans and limits (`cloud/plans.ts`) | Fork `ee/cloud`, through `limits.provider`. Prices are still placeholders (Team ₹2,999, Business ₹7,999) |
+| Plans and limits (`cloud/plans.ts`) | Fork `ee/cloud`, patched into the core's limit checks. Prices are still placeholders (Team ₹2,999, Business ₹7,999) |
 | Cells and cloud workspaces (`cloud/workspaces.ts`, migration 0002) | Dropped for now. Drippy Cloud is one multi-tenant deployment of the app, where signup creates a workspace directly. Cells come back only if one database is outgrown |
 | Console API, web UI, agent, protocol, installer, S3 backups | Stay in drippy-cloud as the Console, for running Drippy Cloud and, later, for enterprise customers with several instances. No public self-host Console |
 | Console accounts, sessions, set-password links | Stay with the Console in drippy-cloud |
@@ -178,11 +175,12 @@ Everything a team needs to run its work stays in the public core, free and unlim
 - Workspaces, Spaces, lists, tasks, subtasks, statuses, custom fields, views (list, board, calendar),
   comments, mentions, attachments, notifications, search, the REST API and live updates.
 - Built-in roles, client guest access and 2FA.
-- Drips that ship with Drippy, and the integrations.
+- Drips that ship with Drippy, and the integrations (except the MCP server).
 - Import and export of your own data, and the `drippy admin` operator commands.
 - Self-hosting with no user, workspace or task limits.
 
-**Paid (private fork):** Custom Drips, custom roles, SSO, the admin audit log, advanced reporting, and
+**Paid (private fork):** Custom Drips, custom roles, SSO, the admin audit log, advanced reporting, the
+MCP server, and
 everything that runs a hosting business.
 
 The line is published in `docs/editions.md` and on the pricing page. Features may move from paid to
@@ -219,7 +217,8 @@ Cloud.
 
 Integrations live in the public core at `packages/integrations/<name>`, with a manifest (name, icon,
 settings, permissions asked for). Workspace admins switch them on from an Integrations page, like
-Drips. First ones: the MCP server, n8n and Make, then Slack and Google Calendar.
+Drips. First ones: n8n and Make, then Slack and Google Calendar. The MCP server is a paid feature in
+drippy-cloud (Rishabh, 9 December 2026).
 
 ## Community
 
@@ -232,7 +231,7 @@ Drips. First ones: the MCP server, n8n and Make, then Slack and Google Calendar.
 | --- | --- | --- |
 | 1 | Approve this plan; set up the CLA; lawyer drafts the commercial licence and checks the AGPL setup | Needed before outside contributions or cloud launch |
 | 2 | Trademark check for "Drippy" in India (classes 9 and 42) and the main export markets; then file | Before marketing spend |
-| 3 | Add the first extension points to the core; recreate drippy-cloud as a SHA-1 fork; move billing, plans, staff and audit into its `ee/`; set up the weekly upstream merge | The cloud runs from the fork |
+| 3 | Recreate drippy-cloud as a SHA-1 fork; move billing, plans, staff and audit into its `ee/`; set up the weekly upstream merge | The cloud runs from the fork |
 | 4 | Pilot agencies (3 to 5) on Drippy Cloud, free during the pilot | Real usage decides the paid line and prices |
 | 5 | Trust basics: email verification, password reset, 2FA for everyone, a public status page, DPDP Act 2023 notices and a data processing agreement, data deletion on request | Agencies will ask before paying |
 | 6 | Importers from ClickUp, Asana and Trello | The fastest way for an agency to switch |
