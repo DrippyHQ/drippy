@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- `docs/plan.md`: proposed plan for one open repo with an `ee/` folder, Drippy Cloud and the roadmap.
 - Documentation in `docs/`: self-hosting, development, architecture, data model, permissions and
   guests, API reference.
 - `drippy admin` operator commands (`health`, `workspace:list|get|create|status|plan|export|import|delete`)
