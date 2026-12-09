@@ -11,8 +11,8 @@ It replaces the "separate private drippy-cloud repo runs the cloud" part of the
 Drippy has two repos. The **public core** (`DrippyHQ/drippy`) stays AGPL-3.0 and has no paid code in
 it. A **private fork** of it (recommended: `DrippyHQ/drippy-cloud`) adds everything that is paid or
 runs the hosting business: Custom Drips, custom roles, SSO, the admin audit log, Razorpay billing, staff
-tools and multi-tenant cloud management, plus the licence server when self-hosters want to pay. Drippy
-Cloud runs the private fork. This is what Cal.com does since April 2026. It gives the cleanest
+tools, multi-tenant cloud management and the MCP server. Drippy Cloud runs the private fork, and it is
+the only way to get the paid features. This is what Cal.com does since April 2026. It gives the cleanest
 separation, and the cost is keeping the fork merged with the core.
 
 ## What Cal.com does
@@ -46,9 +46,7 @@ DrippyHQ/drippy-cloud      private, a git fork of drippy (upstream = DrippyHQ/dr
     audit/                 audit log for workspace admins
     sso/                   SAML and OIDC sign-in (later)
     mcp/                   the MCP server for Claude and other assistants
-    license/               licence keys for paid self-hosting (later)
   ee/register.ts           the one file that wires ee/ into the core's start-up
-  license-server/          sells and checks self-host keys (only when needed)
 ```
 
 Rules:
@@ -59,7 +57,7 @@ Rules:
 - **The core works on its own.** It never refers to `ee/` and has no hooks for it, so the public build
   is complete and fully tested.
 - **One image per edition.** The public repo builds the community image. The private repo builds the
-  Drippy Cloud image (and, later, the enterprise image for paying self-hosters).
+  Drippy Cloud image. The cloud image is never distributed.
 
 ## What lives where
 
@@ -79,7 +77,7 @@ enterprise control go in drippy-cloud.**
 | Importers (ClickUp, Asana, Trello) and export | Drippy Console and agent (fleet upgrades, backups, installer) |
 | Sign-up, password reset, email verification, 2FA for every user | Advanced reporting |
 | Docker Compose self-hosting and `drippy admin` commands | |
-| Docs | Licence server and the enterprise image |
+| Docs | |
 
 Items that need a call (the rule doesn't settle them):
 
@@ -186,17 +184,12 @@ everything that runs a hosting business.
 The line is published in `docs/editions.md` and on the pricing page. Features may move from paid to
 free, never the other way.
 
-## Paid self-hosting (later)
+## No paid self-hosting
 
-Only when a self-hoster asks to pay:
-
-- The fork builds an **enterprise image**, pulled from a private registry with a customer token.
-- It needs a licence key. The licence server in the fork sells keys (Razorpay) and checks them:
-  `POST /v1/licenses/check`. Keys are signed (Ed25519) so they verify offline; the server checks in
-  once a day and keeps working for 14 days if the licence server is unreachable. No workspace data is
-  sent, only the key, the version and a seat count.
-- **Settings → License** shows plan, seats, renewal date and last check. An expired key shows a banner
-  for 14 days, then paid features switch off. **Data is never locked or deleted.**
+Rishabh decided (9 December 2026) to drop the licence server entirely. Paid features are only
+available on Drippy Cloud. Self-hosters get the full public core, free and unlimited, and nothing else.
+There are no licence keys, no enterprise image and no phone-home check. If an enterprise later insists
+on self-hosting the paid features, that becomes a Dedicated deal handled case by case.
 
 ## Drippy Cloud
 
@@ -238,7 +231,6 @@ drippy-cloud (Rishabh, 9 December 2026).
 | 7 | Agency features: client portal, billable time tracking, approvals on tasks and files | What the first audience pays for |
 | 8 | Marketing site, always-free page, pricing | Ready for launch |
 | 9 | Public launch: open the repo, launch post, Product Hunt and communities, bounties | Growth |
-| 10 | Enterprise image and licence server, when self-hosters ask to pay | Not before it is needed |
 | Later | SSO; Dedicated plans; partner accounts | Phase 3 of the old plan |
 
 ## Open decisions for Rishabh
@@ -250,5 +242,5 @@ drippy-cloud (Rishabh, 9 December 2026).
 4. **The split in "What lives where"**: agency features and advanced reporting, and confirming the
    Console stays private.
 5. **Cells**: drop them for now and run Drippy Cloud as one multi-tenant deployment (recommended).
-6. **Prices** for Drippy Cloud plans and, later, self-host keys.
+6. **Prices** for Drippy Cloud plans.
 7. **Marketing site tool and domain.**
