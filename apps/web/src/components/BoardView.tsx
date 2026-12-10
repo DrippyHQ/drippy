@@ -20,6 +20,7 @@ import { useCreateTask, useUpdateTask } from '../lib/taskMutations.ts';
 import { useTaskRights } from '../lib/queries.ts';
 import { Avatars } from './TaskBits.tsx';
 import { InlineInput } from './InlineInput.tsx';
+import { formatDuration } from '../lib/time.ts';
 import { safeKey } from './ListView.tsx';
 
 export function BoardView({
@@ -179,6 +180,11 @@ function Card({ task, meta, members, overlay }: { task: Task; meta: ListMeta; me
         {task.recurrence && (
           <span className="small muted" title={describeRecurrence(task.recurrence)}>
             ↻
+          </span>
+        )}
+        {!!task.timeSeconds && (
+          <span className="time-badge" title="Time logged">
+            ◷ {formatDuration(task.timeSeconds)}
           </span>
         )}
         {!!task.commentCount && <span className="small muted">✎ {task.commentCount}</span>}

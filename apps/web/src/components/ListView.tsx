@@ -10,6 +10,7 @@ import type { Group } from '../lib/viewlogic.ts';
 import { useCreateTask, useUpdateTask } from '../lib/taskMutations.ts';
 import { useTaskRights } from '../lib/queries.ts';
 import { DueDate, FieldValue, PeoplePicker, PriorityPicker, StatusPill } from './TaskBits.tsx';
+import { formatDuration } from '../lib/time.ts';
 import { InlineInput } from './InlineInput.tsx';
 
 interface Props {
@@ -188,6 +189,11 @@ function Row({
           </span>
         )}
         {subtaskCount > 0 && <span className="badge">⑂ {subtaskCount}</span>}
+        {!!task.timeSeconds && (
+          <span className="badge" title="Time logged">
+            ◷ {formatDuration(task.timeSeconds)}
+          </span>
+        )}
         {!!task.commentCount && <span className="badge">✎ {task.commentCount}</span>}
       </span>
       <span>

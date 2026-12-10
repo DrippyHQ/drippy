@@ -18,6 +18,7 @@ import { listMeta, remapTaskStatuses } from '../data/meta.ts';
 import { record } from '../data/activity.ts';
 import { mentionedUserIds, notify } from '../data/notifications.ts';
 import { dependenciesOf, openBlockerCounts } from '../data/dependencies.ts';
+import { timeTotals } from '../data/time.ts';
 import type { Access } from '../data/access.ts';
 import type { Scoped } from '../data/scoped.ts';
 
@@ -159,11 +160,14 @@ export function taskRoutes(app: FastifyInstance) {
       : [];
     const commentCount = new Map<string, number>();
     for (const c of counts) commentCount.set(c.taskId, (commentCount.get(c.taskId) ?? 0) + 1);
-    const blockers = await openBlockerCounts(a, [...home, ...linked].map((t) => t.id));
+    const allIds = [...home, ...linked].map((t) => t.id);
+    const blockers = await openBlockerCounts(a, allIds);
+    const time = await timeTotals(a, allIds);
+    const extra = (id: string) => ({ openBlockers: blockers.get(id) ?? 0, timeSeconds: time.get(id) ?? 0 });
     return {
       tasks: [
-        ...home.map((t) => ({ ...t, linked: false, commentCount: commentCount.get(t.id) ?? 0, openBlockers: blockers.get(t.id) ?? 0 })),
-        ...linked.map((t) => ({ ...t, position: linkPos.get(t.id) ?? t.position, linked: true, commentCount: 0, openBlockers: blockers.get(t.id) ?? 0 })),
+        ...home.map((t) => ({ ...t, linked: false, commentCount: commentCount.get(t.id) ?? 0, ...extra(t.id) })),
+        ...linked.map((t) => ({ ...t, position: linkPos.get(t.id) ?? t.position, linked: true, commentCount: 0, ...extra(t.id) })),
       ],
     };
   });

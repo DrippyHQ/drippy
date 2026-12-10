@@ -8,6 +8,7 @@ import { Logo } from '../components/Logo.tsx';
 import { Icon } from '../components/Icon.tsx';
 import { useTheme } from '../lib/theme.ts';
 import { InlineInput } from '../components/InlineInput.tsx';
+import { TimerPill } from '../components/TimeTracking.tsx';
 import { VerifyEmailBanner } from './AccountPages.tsx';
 
 export function WorkspaceLayout() {
@@ -15,6 +16,7 @@ export function WorkspaceLayout() {
   const session = useSession();
   const workspace = useWorkspace(ws);
   useLiveUpdates(ws);
+  const navigate = useNavigate();
   // On phones the sidebar slides in over the page; any navigation closes it.
   const [navOpen, setNavOpen] = useState(false);
   const location = useLocation();
@@ -35,6 +37,7 @@ export function WorkspaceLayout() {
           </button>
           <Logo size={20} />
           <span className="ellipsis grow">{workspace.data?.workspace.name}</span>
+          <TimerPill ws={ws} onOpen={(listId, taskId) => navigate(`/w/${ws}/l/${listId}?task=${taskId}`)} />
           <Link className="icon-btn" to={`/w/${ws}/inbox`} aria-label="Inbox">
             <Icon name="inbox" />
           </Link>
@@ -119,6 +122,7 @@ function Sidebar() {
 
       {me?.isGuest && <div className="guest-note">You're a guest here. You see only what's been shared with you.</div>}
 
+      <TimerPill ws={ws} onOpen={(listId, taskId) => nav(`/w/${ws}/l/${listId}?task=${taskId}`)} />
       <form
         className="side-search"
         onSubmit={(e) => {

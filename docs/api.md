@@ -108,7 +108,7 @@ Drip keys: `priority`, `due_dates`, `subtasks`, `custom_fields`, `multi_list`, `
 
 | Method | Path | Body | Permission |
 | --- | --- | --- | --- |
-| GET | `/w/:ws/lists/:id/tasks` | — | Can see the List. All tasks and subtasks whose home is this List, plus tasks linked into it (`linked: true`), each with `commentCount` and `openBlockers` (unfinished tasks it waits on) |
+| GET | `/w/:ws/lists/:id/tasks` | — | Can see the List. All tasks and subtasks whose home is this List, plus tasks linked into it (`linked: true`), each with `commentCount`, `openBlockers` (unfinished tasks it waits on) and `timeSeconds` (time logged; always 0 for guests) |
 | GET | `/w/:ws/tasks/:id` | — | Can see the task's home List or a List it is linked to. `{ task, subtasks, comments, activity, alsoInListIds, attachments, blockedBy, blocking }` (`blockedBy`/`blocking`: `[{ id, title, listId, statusId, dueDate, done }]`, only tasks the caller can see) |
 | POST | `/w/:ws/tasks` | `{ listId, title, parentTaskId?, description?, statusId?, priority?, dueDate?, assigneeIds?, customValues?, recurrence?, afterId?, beforeId? }` | `tasks.create`, or a guest with edit access to the List |
 | PATCH | `/w/:ws/tasks/:id` | Any of the create fields, plus `listId` to move it | `tasks.edit`, or a guest with edit access. Returns `{ task }`, plus `nextTask` when finishing a repeating task created the next one |
@@ -117,6 +117,26 @@ Drip keys: `priority`, `due_dates`, `subtasks`, `custom_fields`, `multi_list`, `
 | DELETE | `/w/:ws/tasks/:id/lists/:listId` | — | Edit access to that List |
 | POST | `/w/:ws/tasks/:id/dependencies` | `{ dependsOnId }` | Edit access to the task, and the other task visible. The task now waits on `dependsOnId`. Refuses itself and loops (`400`). Returns `{ blockedBy, blocking }` |
 | DELETE | `/w/:ws/tasks/:id/dependencies/:dependsOnId` | — | Edit access to the task. Returns `{ blockedBy, blocking }` |
+
+## Time tracking
+
+Members log time on any task they can see; client guests never see or log time (`403`). Each person
+has at most one running timer per workspace. Responses for a task are
+`{ entries: [{ id, taskId, userId, spentOn, seconds, startedAt, note, running }], totalSeconds }`;
+a running timer has `seconds: null` and counts up to now in `totalSeconds`.
+
+| Method | Path | Body | Permission |
+| --- | --- | --- | --- |
+| GET | `/w/:ws/tasks/:id/time` | — | Member who can see the task |
+| POST | `/w/:ws/tasks/:id/time` | `{ minutes, spentOn?, note? }` | Member. Logs time by hand: 1 minute to 24 hours, `spentOn` defaults to today |
+| POST | `/w/:ws/tasks/:id/timer` | — | Member. Starts a timer on the task, stopping your other timer first. `{ timer }` |
+| GET | `/w/:ws/timer` | — | Your running timer with its task (`{ timer: { …, task: { id, title, listId } } }`), or `{ timer: null }` |
+| DELETE | `/w/:ws/timer` | — | Stops your running timer and logs it. `{ stopped }` (null when none was running) |
+| PATCH | `/w/:ws/time/:id` | `{ minutes?, spentOn?, note? }` | Your own entry, or anyone's with `members.manage` |
+| DELETE | `/w/:ws/time/:id` | — | Your own entry, or anyone's with `members.manage` |
+
+Logging or stopping records `task.time_logged`; deleting records `task.time_removed`. There are no
+rates, billable flags or invoices in core.
 
 Rules:
 

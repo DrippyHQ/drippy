@@ -134,6 +134,22 @@ export interface Task {
   commentCount?: number;
   /** Unfinished tasks this one waits on (List endpoint only). */
   openBlockers?: number;
+  /** Time logged on the task, in seconds (List endpoint only; 0 for guests). */
+  timeSeconds?: number;
+}
+/** Time spent on a task: logged by hand, or by a timer (running while seconds is null). */
+export interface TimeEntry {
+  id: string;
+  taskId: string;
+  userId: string | null;
+  spentOn: string;
+  seconds: number | null;
+  startedAt: string | null;
+  note: string;
+  running: boolean;
+}
+export interface RunningTimer extends TimeEntry {
+  task: { id: string; title: string; listId: string };
 }
 /** A task this one waits on, or that waits on it. */
 export interface DependencyRef {
