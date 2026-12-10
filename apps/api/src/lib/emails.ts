@@ -53,6 +53,26 @@ export const notificationMail = (to: string, actor: string, kind: string, taskTi
   subject: `${actor} ${WHAT[kind] ?? 'updated'} "${taskTitle}"`,
   text:
     `${actor} ${WHAT[kind] ?? 'updated'} "${taskTitle}" in ${workspaceName}.\n\nOpen it: ${link}\n\n` +
-    `You get these emails when you're assigned or mentioned. Turn them off under Your account.` +
+    `Choose which emails you get under Your account.` +
     sign,
 });
+
+export interface DigestItem {
+  actor: string;
+  kind: string;
+  taskTitle: string;
+  link: string;
+}
+
+/** One email a day with everything new, grouped by workspace. */
+export const digestMail = (to: string, name: string, byWorkspace: { workspaceName: string; items: DigestItem[] }[]): Mail => {
+  const total = byWorkspace.reduce((n, w) => n + w.items.length, 0);
+  const body = byWorkspace
+    .map((w) => `${w.workspaceName}\n` + w.items.map((i) => `- ${i.actor} ${WHAT[i.kind] ?? 'updated'} "${i.taskTitle}"\n  ${i.link}`).join('\n'))
+    .join('\n\n');
+  return {
+    to,
+    subject: `Your Drippy digest: ${total} new ${total === 1 ? 'update' : 'updates'}`,
+    text: `Hi ${name},\n\nHere is what happened since your last digest.\n\n${body}\n\nChoose which emails you get under Your account.` + sign,
+  };
+};

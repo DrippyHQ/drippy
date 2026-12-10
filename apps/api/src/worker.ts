@@ -4,6 +4,7 @@ import { deleteExpiredSessions } from './auth/sessions.ts';
 import { deleteExpiredAuthTokens } from './auth/tokens.ts';
 import { collectStorageGarbage } from './data/files.ts';
 import { deleteOldDeliveries, deliverDueWebhooks } from './data/webhooks.ts';
+import { sendDueDigests } from './data/digest.ts';
 
 /**
  * The worker runs slow and scheduled jobs from a Postgres-backed queue
@@ -29,6 +30,13 @@ export async function startWorker(log: Pick<Console, 'info' | 'error'>) {
     while ((await collectStorageGarbage()) > 0);
   });
   await boss.schedule('storage-gc', '*/10 * * * *');
+  // Daily email digests at 8 AM local time; every half hour covers time zones like India's (+5:30).
+  await boss.createQueue('digest');
+  await boss.work('digest', async () => {
+    await sendDueDigests();
+  });
+  await boss.schedule('digest', '1,31 * * * *');
+
   // Webhook deliveries are rows in Postgres; poll them every few seconds.
   let stopped = false;
   const pump = async () => {

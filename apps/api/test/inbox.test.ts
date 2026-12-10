@@ -1,6 +1,7 @@
 import { describe, expect, it, beforeAll } from 'vitest';
 import { join, seedWorkspace, signup, type Client } from './helpers.ts';
 import { outbox } from '../src/lib/mailer.ts';
+import { localHour, sendDueDigests } from '../src/data/digest.ts';
 
 let owner: Client;
 let member: Client;
@@ -101,6 +102,53 @@ describe('notifications', () => {
     expect(assigned.length).toBeGreaterThan(0);
     expect(assigned.every((n: any) => n.kind === 'assigned')).toBe(true);
     expect((await member.req('GET', `${A.w}/notifications?kind=nope`)).statusCode).toBe(400);
+  });
+});
+
+describe('email choices and the daily digest', () => {
+  it('emails only the kinds a person chose', async () => {
+    const before = outbox.length;
+    await member.patch('/api/me', { emailPrefs: { assigned: false } });
+    await owner.post(`${A.w}/tasks`, { listId: A.list.id, title: 'No email for this', assigneeIds: [member.userId] });
+    await owner.post(`${A.w}/tasks`, { listId: A.list.id, title: 'Email for this', description: `cc ${mention(member, memberName)}` });
+    const mine = outbox.slice(before).filter((m) => m.to === member.email);
+    expect(mine.map((m) => m.subject).join()).not.toContain('No email for this');
+    expect(mine.map((m) => m.subject).join()).toContain('Email for this');
+    const me = await member.get('/api/me');
+    expect(me.emailPrefs).toMatchObject({ assigned: false, mentioned: true, digest: false });
+    await member.patch('/api/me', { emailPrefs: { assigned: true } });
+  });
+
+  it('rejects unknown keys and time zones', async () => {
+    expect((await member.req('PATCH', '/api/me', { emailPrefs: { everything: true } })).statusCode).toBe(400);
+    expect((await member.req('PATCH', '/api/me', { timeZone: 'Mars/Olympus' })).statusCode).toBe(400);
+  });
+
+  it('sends one digest at 8 AM local time instead of one email per event', async () => {
+    await member.post(`${A.w}/notifications/read`, {});
+    await member.patch('/api/me', { emailPrefs: { digest: true }, timeZone: 'Asia/Kolkata' });
+    const before = outbox.length;
+    await owner.post(`${A.w}/tasks`, { listId: A.list.id, title: 'Digest me', assigneeIds: [member.userId] });
+    expect(outbox.slice(before).some((m) => m.to === member.email)).toBe(false);
+
+    // 02:30 UTC is 08:00 in India; 03:30 UTC is 09:00.
+    // The next 02:31 UTC from now, so the notification is under 24 hours old.
+    const now = new Date();
+    const base = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 2, 31));
+    if (base <= now) base.setUTCDate(base.getUTCDate() + 1);
+    const at = (h: number, m: number) => new Date(base.getTime() + ((h - 2) * 60 + (m - 31)) * 60_000);
+    expect(localHour(at(2, 31), 'Asia/Kolkata')).toBe(8);
+    await sendDueDigests(at(3, 31));
+    expect(outbox.slice(before).some((m) => m.to === member.email)).toBe(false);
+    await sendDueDigests(at(2, 31));
+    const digests = outbox.slice(before).filter((m) => m.to === member.email);
+    expect(digests).toHaveLength(1);
+    expect(digests[0]!.subject).toContain('digest');
+    expect(digests[0]!.text).toContain('Digest me');
+    // Not twice the same morning.
+    await sendDueDigests(at(2, 45));
+    expect(outbox.slice(before).filter((m) => m.to === member.email)).toHaveLength(1);
+    await member.patch('/api/me', { emailPrefs: { digest: false } });
   });
 });
 

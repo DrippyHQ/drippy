@@ -1,3 +1,4 @@
+import type { EmailPrefs } from '@drippy/shared';
 import type { Recurrence } from '@drippy/shared';
 import type { ViewConfig } from '@drippy/shared';
 
@@ -40,6 +41,8 @@ export interface User {
 export interface Session {
   user: User;
   notifyByEmail: boolean;
+  emailPrefs: EmailPrefs;
+  timeZone: string;
   twoFactor: { enabled: boolean; recoveryCodesLeft: number };
   /** false for accounts made with Google that have not set a password. */
   hasPassword: boolean;
