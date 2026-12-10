@@ -24,6 +24,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   guests' avatars. See [Design system](docs/design.md).
 
 ### Added
+- [Editions](docs/editions.md): the always-free list, and what Drippy Cloud adds.
 - `integrations/n8n`: the `n8n-nodes-drippy` package, with a Drippy node (tasks, comments, Lists,
   search) and a Drippy Trigger that checks webhook signatures. `integrations/make`: a Make custom app with
   task and comment modules and a Watch Events trigger. See [integrations](integrations/README.md).

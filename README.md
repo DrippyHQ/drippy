@@ -27,6 +27,7 @@ Before you put it on a server, read [Self-hosting](docs/self-hosting.md).
 - [Data model](docs/data-model.md): every table, and how settings are inherited
 - [Permissions and guests](docs/permissions.md): roles, permissions, client guests
 - [API reference](docs/api.md): every route and live updates
+- [Editions](docs/editions.md): what is always free, and what Drippy Cloud adds
 - [Changelog](CHANGELOG.md)
 
 ## Develop

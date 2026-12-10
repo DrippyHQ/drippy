@@ -9,6 +9,7 @@
 | [Permissions and guests](permissions.md) | understand roles, permissions and client guest access |
 | [API reference](api.md) | call the REST API or listen for live updates |
 | [Admin commands](admin-commands.md) | run operator commands: create, freeze, limit, export or delete a workspace |
+| [Editions](editions.md) | see what is always free and what Drippy Cloud adds |
 | [Changelog](../CHANGELOG.md) | see what changed in each version |
 
 ## Keeping these docs current
