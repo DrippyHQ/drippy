@@ -3,10 +3,9 @@ import { and, eq, gt, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import {
   createInviteSchema,
-  createRoleSchema,
   putGuestSharesSchema,
   updateMemberSchema,
-  updateRoleSchema,
+  rolePermissions,
 } from '@drippy/shared';
 import { access, parse, requireUser } from '../server.ts';
 import { guestShares, invites, members, roles, users } from '../db/schema.ts';
@@ -133,44 +132,15 @@ export function memberRoutes(app: FastifyInstance) {
 
   // ------------------------------------------------------------ roles
 
+  /**
+   * The roles people can be given. The core has the four built-in roles only;
+   * there is no route to create or edit one.
+   */
   app.get('/w/:ws/roles', async (req) => {
     const a = await access(req);
     if (a.isGuest) throw notFound();
-    return { roles: await a.ws.select(roles, { orderBy: [roles.createdAt] }) };
-  });
-
-  app.post('/w/:ws/roles', async (req) => {
-    const a = await access(req);
-    a.require('roles.manage');
-    const body = parse(createRoleSchema, req.body);
-    const role = await a.ws.insert(roles, { ...body, systemKey: null });
-    await record(a, { objectType: 'role', objectId: role.id, action: 'created', change: body }, 'members');
-    return { role };
-  });
-
-  app.patch('/w/:ws/roles/:id', async (req) => {
-    const a = await access(req);
-    a.require('roles.manage');
-    const { id } = parse(idParam, req.params);
-    const body = parse(updateRoleSchema, req.body);
-    const role = await roleById(a, id);
-    if (role.systemKey === 'owner') throw badRequest('The owner role always has every permission');
-    const [updated] = await a.ws.update(roles, eq(roles.id, id), body);
-    await record(a, { objectType: 'role', objectId: id, action: 'updated', change: body }, 'members');
-    return { role: updated };
-  });
-
-  app.delete('/w/:ws/roles/:id', async (req) => {
-    const a = await access(req);
-    a.require('roles.manage');
-    const { id } = parse(idParam, req.params);
-    const role = await roleById(a, id);
-    if (role.systemKey) throw badRequest('Built-in roles cannot be deleted');
-    if ((await a.ws.select(members, { where: eq(members.roleId, id), limit: 1 })).length)
-      throw badRequest('Move everyone off this role first');
-    await a.ws.delete(roles, eq(roles.id, id));
-    await record(a, { objectType: 'role', objectId: id, action: 'deleted' }, 'members');
-    return { ok: true };
+    const rows = await a.ws.select(roles, { orderBy: [roles.createdAt] });
+    return { roles: rows.map((r) => ({ ...r, permissions: rolePermissions(r) })) };
   });
 
   // ------------------------------------------------------------ invites

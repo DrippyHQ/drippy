@@ -17,7 +17,7 @@ tenant tables is a composite foreign key on `(workspace_id, id)`.
 
 | Table | Purpose |
 | --- | --- |
-| `roles` | Named permission sets. `kind` is `member` or `guest`. `system_key` marks the four seeded roles |
+| `roles` | The roles members point at. `kind` is `member` or `guest`. `system_key` marks the four built-in roles, whose permissions come from code; `permissions` applies only to a row without a `system_key` |
 | `members` | Links a user to a workspace with one role. Unique per (workspace, user) |
 | `guest_shares` | What a guest member can see: a Space, Folder or List, and whether they can edit |
 | `invites` | Pending invites: email, role, guest shares to grant, SHA-256 of the link token, expiry (14 days) |

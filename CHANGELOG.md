@@ -24,6 +24,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Workspace `status` (`active`, `read_only`, `suspended`) and plan limits on members and guests.
 
 ### Changed
+- Roles are the four built-in ones (Owner, Admin, Member, Client guest), with permissions fixed in code.
+  Creating, editing and deleting roles is removed, and so is the `roles.manage` permission; the Roles
+  page now shows what each role can do. Custom roles are a Drippy Cloud feature. A migration resets the
+  built-in rows to their standard permissions.
 - The repository moved to [DrippyHQ/drippy](https://github.com/DrippyHQ/drippy).
 - Guests can no longer list a workspace's roles or a Space's Drips (`404`).
 

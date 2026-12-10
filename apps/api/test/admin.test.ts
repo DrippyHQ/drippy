@@ -78,7 +78,7 @@ describe('workspace status', () => {
 describe('plan limits', () => {
   it('refuses a member invite over the member limit, and lifts it again', async () => {
     const info = await getWorkspaceInfo(A.workspace.id);
-    // The owner plus the seeded pending "Planner" invite.
+    // The owner plus the seeded pending member invite.
     expect(info.seats.members).toBe(2);
     await setPlan(A.workspace.id, 'free', { maxMembers: 2 });
     const { roles } = await alice.get(`${A.w}/roles`);

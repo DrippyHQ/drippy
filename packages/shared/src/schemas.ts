@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { ALL_PERMISSIONS } from './permissions.ts';
 import { FIELD_TYPES, fieldConfigSchema } from './fields.ts';
 import { DRIP_KEYS } from './drips.ts';
 
@@ -129,13 +128,6 @@ export const updateViewSchema = z.object({
   name: z.string().trim().min(1).max(60).optional(),
   config: viewConfigSchema.optional(),
 });
-
-export const createRoleSchema = z.object({
-  name: z.string().trim().min(1).max(40),
-  kind: z.enum(['member', 'guest']),
-  permissions: z.array(z.enum(ALL_PERMISSIONS as [string, ...string[]])),
-});
-export const updateRoleSchema = createRoleSchema.partial().omit({ kind: true });
 
 export const guestShareSchema = z.object({
   scopeType: z.enum(['space', 'folder', 'list']),

@@ -1,5 +1,5 @@
 import { eq, inArray } from 'drizzle-orm';
-import type { Permission } from '@drippy/shared';
+import { rolePermissions, type Permission } from '@drippy/shared';
 import { scoped, type Scoped } from './scoped.ts';
 import { db } from '../db/client.ts';
 import { folders, guestShares, lists, members, roles, spaces, workspaces, type WorkspaceStatus } from '../db/schema.ts';
@@ -44,7 +44,7 @@ export async function loadAccess(userId: string, workspaceId: string): Promise<A
   if (!workspace) throw notFound('Workspace not found');
 
   const isGuest = role.kind === 'guest';
-  const permissions = new Set<string>(role.permissions);
+  const permissions = new Set<string>(rolePermissions(role));
   let visibleListIds: Set<string> | null = null;
   let editableListIds: Set<string> | null = null;
 

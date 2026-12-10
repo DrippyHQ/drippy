@@ -77,7 +77,8 @@ export async function seedWorkspace(owner: Client, name = 'Agency') {
   const { task: hiddenTask } = await owner.post(`${w}/tasks`, { listId: otherList.id, title: 'Internal budget' });
   const { comment } = await owner.post(`${w}/tasks/${task.id}/comments`, { body: 'Looks good' });
   const { views } = await owner.get(`${w}/lists/${list.id}/views`);
-  const { role } = await owner.post(`${w}/roles`, { name: 'Planner', kind: 'member', permissions: ['tasks.create'] });
+  const { roles } = await owner.get(`${w}/roles`);
+  const role = roles.find((r: any) => r.systemKey === 'member');
   const { invite } = await owner.post(`${w}/invites`, { email: 'someone@example.com', roleId: role.id });
   const { members } = await owner.get(`${w}/members`);
   return { workspace, w, space, folder, list, otherList, field, task, subtask, hiddenTask, comment, view: views[0], role, invite, member: members[0] };
