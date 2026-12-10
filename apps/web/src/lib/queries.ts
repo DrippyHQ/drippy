@@ -147,7 +147,7 @@ export function useTaskRights(listId: string) {
   if (!me) return { create: false, edit: false, del: false, comment: false };
   if (me.isGuest) {
     const edit = !!me.editableListIds?.includes(listId);
-    return { create: edit, edit, del: false, comment: me.permissions.includes('comments.create') };
+    return { create: edit, edit, del: false, comment: !!me.commentableListIds?.includes(listId) };
   }
   const has = (p: string) => me.permissions.includes(p);
   return { create: has('tasks.create'), edit: has('tasks.edit'), del: has('tasks.delete'), comment: has('comments.create') };

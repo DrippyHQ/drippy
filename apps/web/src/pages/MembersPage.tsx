@@ -184,13 +184,18 @@ function SharesDialog({ ws, member, tree, onClose }: { ws: string; member: Membe
   );
 }
 
-/** Tick Spaces, Folders or Lists to share, and whether the guest may edit. */
+/** Tick Spaces, Folders or Lists to share, and whether the guest may comment or edit. */
 function SharePicker({ tree, value, onChange }: { tree: Tree; value: Share[]; onChange: (s: Share[]) => void }) {
   const find = (type: Share['scopeType'], id: string) => value.find((s) => s.scopeType === type && s.scopeId === id);
   const toggle = (type: Share['scopeType'], id: string, on: boolean) =>
-    onChange(on ? [...value, { scopeType: type, scopeId: id, canEdit: false }] : value.filter((s) => !(s.scopeType === type && s.scopeId === id)));
-  const setEdit = (type: Share['scopeType'], id: string, canEdit: boolean) =>
-    onChange(value.map((s) => (s.scopeType === type && s.scopeId === id ? { ...s, canEdit } : s)));
+    onChange(on ? [...value, { scopeType: type, scopeId: id, canEdit: false, canComment: true }] : value.filter((s) => !(s.scopeType === type && s.scopeId === id)));
+  const setLevel = (type: Share['scopeType'], id: string, level: string) =>
+    onChange(
+      value.map((s) =>
+        s.scopeType === type && s.scopeId === id ? { ...s, canEdit: level === 'edit', canComment: level !== 'view' } : s,
+      ),
+    );
+  const levelOf = (s: Share) => (s.canEdit ? 'edit' : s.canComment === false ? 'view' : 'comment');
 
   const Item = ({ type, id, name, depth }: { type: Share['scopeType']; id: string; name: string; depth: number }) => {
     const s = find(type, id);
@@ -201,8 +206,9 @@ function SharePicker({ tree, value, onChange }: { tree: Tree; value: Share[]; on
           <span className="muted small">{type}</span> {name}
         </label>
         {s && (
-          <select value={s.canEdit ? 'edit' : 'view'} onChange={(e) => setEdit(type, id, e.target.value === 'edit')}>
-            <option value="view">Can view and comment</option>
+          <select value={levelOf(s)} onChange={(e) => setLevel(type, id, e.target.value)}>
+            <option value="view">Can view</option>
+            <option value="comment">Can view and comment</option>
             <option value="edit">Can edit tasks</option>
           </select>
         )}

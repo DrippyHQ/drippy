@@ -53,7 +53,9 @@ A role's `kind` decides how much of the workspace someone sees.
 - Sharing a **List** shares that List.
 - Sharing a **Folder** shares every List in it and in its sub-folders.
 - Sharing a **Space** shares every List in it.
-- Each share is **view** (read and comment) or **edit** (also create and edit tasks).
+- Each share is **view** (read only, `canComment: false`), **comment** (read and comment, the
+  default) or **edit** (`canEdit: true`: also create and edit tasks; always includes commenting).
+  When several shares reach the same List, the most generous one applies.
 - Guests never delete tasks, never see settings, invites or other Lists, and see members' names
   but not their email addresses.
 - The sidebar shows guests their shared Lists plus the Spaces and Folders above them, nothing else.

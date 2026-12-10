@@ -1,0 +1,1 @@
+ALTER TABLE "guest_shares" ADD COLUMN "can_comment" boolean DEFAULT true NOT NULL;

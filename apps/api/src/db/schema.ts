@@ -174,6 +174,8 @@ export const guestShares = pgTable(
     scopeType: text('scope_type', { enum: ['space', 'folder', 'list'] }).notNull(),
     scopeId: uuid('scope_id').notNull(),
     canEdit: boolean('can_edit').notNull().default(false),
+    /** Off makes the share view-only: no comments. Edit access always includes commenting. */
+    canComment: boolean('can_comment').notNull().default(true),
   },
   (t) => [
     uniqueIndex('guest_shares_uq').on(t.memberId, t.scopeType, t.scopeId),
@@ -190,7 +192,7 @@ export const invites = pgTable(
     roleId: uuid('role_id').notNull(),
     /** sha256 of the token in the invite link. */
     tokenHash: text('token_hash').notNull().unique(),
-    shares: jsonb('shares').$type<{ scopeType: string; scopeId: string; canEdit: boolean }[]>().notNull().default([]),
+    shares: jsonb('shares').$type<{ scopeType: string; scopeId: string; canEdit: boolean; canComment?: boolean }[]>().notNull().default([]),
     invitedBy: uuid('invited_by').references(() => users.id, { onDelete: 'set null' }),
     acceptedAt: timestamp('accepted_at', { withTimezone: true }),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),

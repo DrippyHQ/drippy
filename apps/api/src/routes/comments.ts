@@ -3,7 +3,8 @@ import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { createCommentSchema, updateCommentSchema } from '@drippy/shared';
 import { access, parse } from '../server.ts';
-import { comments } from '../db/schema.ts';
+import { comments, taskLists } from '../db/schema.ts';
+import type { Access } from '../data/access.ts';
 import { forbidden, notFound } from '../lib/errors.ts';
 import { record } from '../data/activity.ts';
 import { loadTask } from './tasks.ts';
@@ -11,12 +12,20 @@ import { mentionedUserIds, notify } from '../data/notifications.ts';
 
 const idParam = z.object({ id: z.uuid() });
 
+/** Guests comment only through a share that allows it (on the task's home List or a List it is linked into). */
+async function requireCommentAccess(a: Access, task: { id: string; listId: string }) {
+  if (!a.isGuest || a.canCommentOnList(task.listId)) return;
+  const links = await a.ws.select(taskLists, { where: eq(taskLists.taskId, task.id) });
+  if (!links.some((l) => a.canSeeList(l.listId) && a.canCommentOnList(l.listId))) throw forbidden('This is shared with you to view only');
+}
+
 export function commentRoutes(app: FastifyInstance) {
   app.post('/w/:ws/tasks/:id/comments', async (req) => {
     const a = await access(req);
     a.require('comments.create');
     const { id } = parse(idParam, req.params);
     const task = await loadTask(a, id);
+    await requireCommentAccess(a, task);
     const { body } = parse(createCommentSchema, req.body);
     const comment = await a.ws.insert(comments, { taskId: task.id, authorId: a.userId, body });
     await record(a, { objectType: 'task', objectId: task.id, action: 'commented', change: { commentId: comment.id } }, 'comment');
@@ -35,7 +44,7 @@ export function commentRoutes(app: FastifyInstance) {
     const { body } = parse(updateCommentSchema, req.body);
     const existing = await a.ws.one(comments, eq(comments.id, id));
     if (!existing) throw notFound();
-    await loadTask(a, existing.taskId);
+    await requireCommentAccess(a, await loadTask(a, existing.taskId));
     if (existing.authorId !== a.userId) throw forbidden('Only the author can edit a comment');
     const [comment] = await a.ws.update(comments, and(eq(comments.id, id))!, { body, editedAt: new Date() });
     const task = await loadTask(a, existing.taskId);

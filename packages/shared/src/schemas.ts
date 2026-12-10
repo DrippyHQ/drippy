@@ -133,6 +133,8 @@ export const guestShareSchema = z.object({
   scopeType: z.enum(['space', 'folder', 'list']),
   scopeId: id,
   canEdit: z.boolean().default(false),
+  /** false makes a view share read-only. Ignored when canEdit is true. */
+  canComment: z.boolean().default(true),
 });
 export const createInviteSchema = z.object({
   email: z.email(),
