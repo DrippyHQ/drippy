@@ -926,7 +926,9 @@ a.btn {
   padding-bottom: 24px;
 }
 .column {
-  flex: 0 0 280px;
+  /* Grow to share the width; scroll sideways once columns get narrower than this. */
+  flex: 1 0 240px;
+  max-width: 320px;
   background: var(--surface-2);
   border-radius: 12px;
   padding: 8px;
@@ -1455,6 +1457,10 @@ a.btn {
 }
 .card-box > p {
   margin: 0;
+}
+/* A lone button in a card keeps its own width. */
+.card-box > .btn {
+  align-self: flex-start;
 }
 
 /* ---------------------------------------------------------------- calendar */

@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
+import { useDismiss } from '../lib/useDismiss.ts';
 import type { FieldDef, Member, Priority, Status } from '../lib/api.ts';
 import { StatusDrop } from './Icon.tsx';
 import { PRIORITY_META, formatDue, initials, isOverdue } from '../lib/viewlogic.ts';
@@ -104,8 +105,9 @@ export function PeoplePicker({
   disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const ref = useDismiss<HTMLSpanElement>(open, useCallback(() => setOpen(false), []));
   return (
-    <span className="picker" onClick={(e) => e.stopPropagation()}>
+    <span className="picker" ref={ref} onClick={(e) => e.stopPropagation()}>
       <button className="picker-btn" disabled={disabled} onClick={() => setOpen(!open)}>
         <Avatars ids={value} members={members} />
       </button>
@@ -232,8 +234,9 @@ function LabelsPicker({
   disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const ref = useDismiss<HTMLSpanElement>(open, useCallback(() => setOpen(false), []));
   return (
-    <span className="picker" onClick={(e) => e.stopPropagation()}>
+    <span className="picker" ref={ref} onClick={(e) => e.stopPropagation()}>
       <button className="picker-btn labels" disabled={disabled} onClick={() => setOpen(!open)}>
         {value.length ? (
           value.map((id) => {

@@ -5,6 +5,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+- Menus (workspace switcher, Space options, assignee and label pickers) now close on a click outside
+  them or on Escape, not only when the mouse leaves, so they work with touch and the keyboard.
+- Board columns share the width, so four status columns fit on a laptop screen instead of the last
+  one being cut off.
+- The "Download workspace export" button no longer stretches across its card.
+
 ### Changed
 - The web app follows the new design system: warm paper and ink with one teal accent, Bricolage
   Grotesque titles and Inter text, a light sidebar with icons, the "Fill-up drop" logo and favicon,
