@@ -9,6 +9,7 @@ export const PERMISSIONS = {
   'members.manage': 'Invite, remove and change the role of members and guests',
   'structure.manage': 'Create, rename, move and archive Spaces, Folders and Lists',
   'settings.manage': 'Edit statuses, custom fields and Drips',
+  'integrations.manage': 'Set up webhooks for other apps',
   'views.manage': 'Create and edit shared views',
   'tasks.create': 'Create tasks',
   'tasks.edit': 'Edit tasks',

@@ -7,7 +7,8 @@ import { z, ZodError } from 'zod';
 import { existsSync } from 'node:fs';
 import { SESSION_COOKIE, userForToken, type SessionUser } from './auth/sessions.ts';
 import { loadAccess, type Access } from './data/access.ts';
-import { HttpError, badRequest, unauthorized } from './lib/errors.ts';
+import { HttpError, badRequest, notFound, unauthorized } from './lib/errors.ts';
+import { userForApiToken } from './data/apiTokens.ts';
 import { config } from './config.ts';
 import { health } from './data/admin.ts';
 import { authRoutes } from './routes/auth.ts';
@@ -21,11 +22,14 @@ import { memberRoutes } from './routes/members.ts';
 import { liveRoutes } from './routes/live.ts';
 import { inboxRoutes } from './routes/inbox.ts';
 import { attachmentRoutes } from './routes/attachments.ts';
+import { integrationRoutes } from './routes/integrations.ts';
 import multipart from '@fastify/multipart';
 
 declare module 'fastify' {
   interface FastifyRequest {
     user: SessionUser | null;
+    /** Set when the request signed in with an API token: the only workspace it may touch. */
+    tokenWorkspaceId?: string;
     accessCache?: Access;
   }
 }
@@ -36,8 +40,15 @@ export function parse<T extends z.ZodType>(schema: T, data: unknown): z.output<T
   return r.data;
 }
 
-export function requireUser(req: FastifyRequest): SessionUser {
+/**
+ * The signed-in person, for routes outside a workspace (account, creating
+ * workspaces, invites). API tokens only work on workspace routes, and on
+ * GET /me when `allowToken` is set.
+ */
+export function requireUser(req: FastifyRequest, opts: { allowToken?: boolean } = {}): SessionUser {
   if (!req.user) throw unauthorized();
+  if (req.tokenWorkspaceId && !opts.allowToken)
+    throw new HttpError(403, 'API tokens only work on workspace routes (/api/w/…)', 'token_not_allowed');
   return req.user;
 }
 
@@ -47,8 +58,10 @@ const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 /** Loads the caller's access to the workspace in the `:ws` route parameter. */
 export async function access(req: FastifyRequest): Promise<Access> {
   if (req.accessCache) return req.accessCache;
-  const user = requireUser(req);
+  const user = requireUser(req, { allowToken: true });
   const { ws } = parse(wsParams, req.params);
+  // A token for one workspace knows nothing about any other.
+  if (req.tokenWorkspaceId && req.tokenWorkspaceId !== ws) throw notFound('Workspace not found');
   const a = await loadAccess(user.id, ws);
   if (a.workspaceStatus === 'suspended')
     throw new HttpError(423, 'This workspace is suspended. Contact the person who manages your Drippy hosting.', 'workspace_suspended');
@@ -72,6 +85,14 @@ export async function buildServer(opts: { logger?: boolean } = {}) {
 
   app.decorateRequest('user', null);
   app.addHook('onRequest', async (req) => {
+    const bearer = /^Bearer\s+(\S+)$/i.exec(req.headers.authorization ?? '')?.[1];
+    if (bearer) {
+      const found = await userForApiToken(bearer);
+      if (!found) throw new HttpError(401, 'This API token is not valid', 'bad_token');
+      req.user = found.user;
+      req.tokenWorkspaceId = found.workspaceId;
+      return;
+    }
     req.user = await userForToken(req.cookies[SESSION_COOKIE]);
   });
 
@@ -98,6 +119,7 @@ export async function buildServer(opts: { logger?: boolean } = {}) {
       memberRoutes(api);
       inboxRoutes(api);
       attachmentRoutes(api);
+      integrationRoutes(api);
       liveRoutes(api);
     },
     { prefix: '/api' },

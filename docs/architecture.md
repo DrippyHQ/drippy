@@ -108,6 +108,19 @@ in memory. Downloads always go through the API's permission check; there are no 
 URLs. Deleting an `attachments` row, directly or by cascade, fires a trigger that queues the file in
 `storage_garbage`; the worker's `storage-gc` job deletes queued files every ten minutes.
 
+## API tokens and webhooks
+
+- **API tokens** (`src/data/apiTokens.ts`): the `onRequest` hook reads `Authorization: Bearer drp_…`,
+  finds the token by its SHA-256, and signs the request in as the token's owner, remembering the one
+  workspace it belongs to. `access()` refuses any other workspace (`404`), and `requireUser()` refuses
+  account routes, so a leaked token can never touch more than one workspace.
+- **Webhooks** (`src/data/webhooks.ts`): `record()`, which logs every change, also writes one
+  `webhook_deliveries` row per active webhook that wants that event, in the same request. The worker
+  claims due rows with `FOR UPDATE SKIP LOCKED` (safe with several workers), POSTs them signed with
+  HMAC-SHA256, and reschedules failures with backoff. No extra queue service is needed.
+- With `WEBHOOK_ALLOW_PRIVATE=false`, webhook URLs that resolve to private or local addresses are
+  refused when saved and again before each delivery.
+
 ## Notifications and search
 
 After a task or comment changes, `notify()` (`src/data/notifications.ts`) works out who should

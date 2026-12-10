@@ -44,6 +44,15 @@ export const config = {
     },
     maxUploadMb: Number(env('MAX_UPLOAD_MB', '25')),
   },
+  webhooks: {
+    /**
+     * Whether webhooks may point at private and local addresses (10.x,
+     * 192.168.x, localhost…). Fine on your own server, where n8n may sit next
+     * to Drippy; turn it off on a shared, multi-tenant server.
+     */
+    allowPrivate: env('WEBHOOK_ALLOW_PRIVATE', 'true') === 'true',
+    timeoutMs: 10_000,
+  },
   /**
    * New accounts must confirm their email before they create a workspace or
    * accept an invite. On by default when email can be sent.

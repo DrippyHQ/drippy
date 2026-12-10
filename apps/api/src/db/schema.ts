@@ -470,6 +470,75 @@ export const storageGarbage = pgTable('storage_garbage', {
   createdAt: createdAt(),
 });
 
+/**
+ * Personal API tokens. A token acts as its owner, in one workspace only, with
+ * the owner's current role. Only the sha256 of the token is stored.
+ */
+export const apiTokens = pgTable(
+  'api_tokens',
+  {
+    id: pk(),
+    workspaceId: workspaceRef(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    tokenHash: text('token_hash').notNull().unique(),
+    /** The first characters of the token, so people can tell their tokens apart. */
+    prefix: text('prefix').notNull(),
+    lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
+    expiresAt: timestamp('expires_at', { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index('api_tokens_user_idx').on(t.workspaceId, t.userId)],
+);
+
+/** Where to POST workspace events. */
+export const webhooks = pgTable(
+  'webhooks',
+  {
+    id: pk(),
+    workspaceId: workspaceRef(),
+    url: text('url').notNull(),
+    /** Sealed signing secret (see auth/crypto.ts). */
+    secret: text('secret').notNull(),
+    /** Event names to send, e.g. "task.created"; empty means every event. */
+    events: jsonb('events').$type<string[]>().notNull().default([]),
+    active: boolean('active').notNull().default(true),
+    /** Deliveries that failed for good in a row; the webhook switches off at 20. */
+    failures: integer('failures').notNull().default(0),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+  },
+  (t) => [wsUnique('webhooks_ws_id_uq', t)],
+);
+
+export const DELIVERY_STATES = ['pending', 'delivered', 'failed'] as const;
+
+/** One event on its way to one webhook, with retries. */
+export const webhookDeliveries = pgTable(
+  'webhook_deliveries',
+  {
+    id: pk(),
+    workspaceId: workspaceRef(),
+    webhookId: uuid('webhook_id').notNull(),
+    event: text('event').notNull(),
+    payload: jsonb('payload').$type<Record<string, unknown>>().notNull(),
+    state: text('state', { enum: DELIVERY_STATES }).notNull().default('pending'),
+    attempts: integer('attempts').notNull().default(0),
+    nextAttemptAt: timestamp('next_attempt_at', { withTimezone: true }).notNull().defaultNow(),
+    /** HTTP status of the last attempt, or null when it never got an answer. */
+    lastStatus: integer('last_status'),
+    lastError: text('last_error'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('webhook_deliveries_due_idx').on(t.state, t.nextAttemptAt),
+    index('webhook_deliveries_hook_idx').on(t.workspaceId, t.webhookId, t.createdAt),
+    wsFk('webhook_deliveries_hook_fk', [t.workspaceId, t.webhookId], [webhooks.workspaceId, webhooks.id]).onDelete('cascade'),
+  ],
+);
+
 /** Every table that holds one workspace's data. Used by the isolation tests. */
 export const TENANT_TABLES = {
   roles,
@@ -489,4 +558,7 @@ export const TENANT_TABLES = {
   activity,
   notifications,
   attachments,
+  apiTokens,
+  webhooks,
+  webhookDeliveries,
 } as const;

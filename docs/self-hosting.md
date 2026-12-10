@@ -59,6 +59,7 @@ Compose reads these from `.env`:
 | `REQUIRE_EMAIL_VERIFICATION` | `true` when `SMTP_URL` is set, else `false` | New accounts must confirm their email before creating a workspace |
 | `DRIPPY_SECRET_KEY` | empty | Encrypts two-factor secrets in the database. **Set it** (32+ random characters) |
 | `MAX_UPLOAD_MB` | `25` | Largest attachment, in MB |
+| `WEBHOOK_ALLOW_PRIVATE` | `true` | Let webhooks call private and local addresses (an n8n on the same network). Set `false` on a server shared by several organisations |
 | `S3_BUCKET` | empty | Store attachments in this S3-compatible bucket instead of the `files` volume (see [Files](#files)) |
 | `S3_REGION`, `S3_ENDPOINT`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_FORCE_PATH_STYLE` | | The bucket's region, endpoint (leave empty for AWS), keys, and path-style URLs (MinIO needs `true`) |
 
