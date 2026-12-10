@@ -91,3 +91,6 @@ isolation test.
 
 TypeScript strict mode everywhere. Prefer plain functions and data over classes and frameworks.
 Keep comments for the *why*.
+
+In the web app, use the colour tokens from [Design system](design.md) rather than raw colours, and
+check new screens in both the light and dark theme (the button at the foot of the sidebar).

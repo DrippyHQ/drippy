@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { FieldDef, Member, Priority, Status } from '../lib/api.ts';
+import { StatusDrop } from './Icon.tsx';
 import { PRIORITY_META, formatDue, initials, isOverdue } from '../lib/viewlogic.ts';
 
 export function StatusPill({
@@ -15,7 +16,7 @@ export function StatusPill({
 }) {
   return (
     <span className="status-pill" style={{ ['--c' as string]: status?.color ?? '#999' }}>
-      <span className="dot" />
+      <StatusDrop category={status?.category ?? 'todo'} />
       {onChange && !disabled ? (
         <select value={status?.id} onChange={(e) => onChange(e.target.value)} onClick={(e) => e.stopPropagation()}>
           {statuses.map((s) => (
@@ -65,7 +66,12 @@ export function Avatars({ ids, members, max = 3 }: { ids: string[]; members: Mem
   return (
     <span className="avatars">
       {people.slice(0, max).map((m) => (
-        <span key={m.userId} className="avatar" title={m.name} style={{ background: hue(m.userId) }}>
+        <span
+          key={m.userId}
+          className={`avatar${m.kind === 'guest' ? ' guest' : ''}`}
+          title={m.kind === 'guest' ? `${m.name} (guest)` : m.name}
+          style={avatarStyle(m.userId)}
+        >
           {initials(m.name)}
         </span>
       ))}
@@ -77,7 +83,12 @@ export function Avatars({ ids, members, max = 3 }: { ids: string[]; members: Mem
 export function hue(id: string) {
   let h = 0;
   for (const c of id) h = (h * 31 + c.charCodeAt(0)) % 360;
-  return `hsl(${h} 45% 45%)`;
+  return h;
+}
+
+/** A soft tint per person; the stylesheet turns the hue into light or dark colours. */
+export function avatarStyle(id: string) {
+  return { ['--h' as string]: hue(id) };
 }
 
 /** Choose people from the workspace. */

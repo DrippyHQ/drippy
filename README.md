@@ -23,6 +23,7 @@ Before you put it on a server, read [Self-hosting](docs/self-hosting.md).
 - [Self-hosting](docs/self-hosting.md): install, settings, upgrades, backups
 - [Development](docs/development.md): run it locally, tests, migrations
 - [Architecture](docs/architecture.md): how the pieces fit, and tenant isolation
+- [Design system](docs/design.md): colours, type, themes and the components that carry them
 - [Data model](docs/data-model.md): every table, and how settings are inherited
 - [Permissions and guests](docs/permissions.md): roles, permissions, client guests
 - [API reference](docs/api.md): every route and live updates

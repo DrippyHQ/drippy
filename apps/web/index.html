@@ -4,7 +4,16 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/svg+xml" href="/drop.svg" />
+    <meta name="theme-color" content="#F6F5F1" />
     <title>Drippy</title>
+    <script>
+      // Set the theme before the first paint so dark mode doesn't flash.
+      try {
+        var t = localStorage.getItem('drippy-theme');
+        if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

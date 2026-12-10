@@ -4,7 +4,7 @@ import { del, patch, post, type Attachment, type ListMeta } from '../lib/api.ts'
 import { keys, useListMeta, useMembers, useSession, useTask, useTaskRights, useTree, useWorkspace } from '../lib/queries.ts';
 import { MentionText, MentionTextarea } from './Mentions.tsx';
 import { useCreateTask, useDeleteTask, useUpdateTask, type TaskPatch } from '../lib/taskMutations.ts';
-import { DueDate, FieldValue, PeoplePicker, PriorityPicker, StatusPill, hue } from './TaskBits.tsx';
+import { DueDate, FieldValue, PeoplePicker, PriorityPicker, StatusPill, avatarStyle } from './TaskBits.tsx';
 import { InlineInput } from './InlineInput.tsx';
 import { initials } from '../lib/viewlogic.ts';
 
@@ -209,7 +209,7 @@ export function TaskPanel({
         {comments.length === 0 && <p className="muted small">No comments yet.</p>}
         {comments.map((c) => (
           <div key={c.id} className="comment">
-            <span className="avatar" style={{ background: hue(c.authorId ?? '') }}>
+            <span className="avatar" style={avatarStyle(c.authorId ?? '')}>
               {initials(nameOf(c.authorId))}
             </span>
             <div className="grow">

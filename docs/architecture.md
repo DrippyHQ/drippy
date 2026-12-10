@@ -154,6 +154,9 @@ grouping are applied in the browser (`src/lib/viewlogic.ts`) to all tasks of the
 fast for thousands of tasks; long lists use `content-visibility` so off-screen rows cost little.
 Drag and drop uses dnd-kit.
 
+Styling is one plain stylesheet, `src/styles.css`, built on CSS custom properties, with a light and
+a dark set; see [Design system](design.md). Fonts are bundled, not loaded from a CDN.
+
 ## Small choices that save pain later
 
 - **UUIDv7 ids** (Postgres 18's `uuidv7()`), so records sort by creation time.
