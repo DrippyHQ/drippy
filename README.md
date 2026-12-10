@@ -81,7 +81,7 @@ See [docs/admin-commands.md](docs/admin-commands.md).
 
 Workspace › Space › Folder › List › Task with subtasks · tasks in several Lists ·
 statuses and 8 custom field types · List, Board and Calendar views with filters, sort and grouping ·
-comments and history · four built-in roles · client guests with view or edit access ·
+repeating tasks · comments and history · four built-in roles · client guests with view or edit access ·
 live updates.
 
 Accounts: email verification, password reset, and two-factor sign-in (authenticator app plus

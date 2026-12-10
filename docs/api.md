@@ -110,8 +110,8 @@ Drip keys: `priority`, `due_dates`, `subtasks`, `custom_fields`, `multi_list`, `
 | --- | --- | --- | --- |
 | GET | `/w/:ws/lists/:id/tasks` | — | Can see the List. All tasks and subtasks whose home is this List, plus tasks linked into it (`linked: true`), each with `commentCount` |
 | GET | `/w/:ws/tasks/:id` | — | Can see the task's home List or a List it is linked to. `{ task, subtasks, comments, activity, alsoInListIds }` |
-| POST | `/w/:ws/tasks` | `{ listId, title, parentTaskId?, description?, statusId?, priority?, dueDate?, assigneeIds?, customValues?, afterId?, beforeId? }` | `tasks.create`, or a guest with edit access to the List |
-| PATCH | `/w/:ws/tasks/:id` | Any of the create fields, plus `listId` to move it | `tasks.edit`, or a guest with edit access |
+| POST | `/w/:ws/tasks` | `{ listId, title, parentTaskId?, description?, statusId?, priority?, dueDate?, assigneeIds?, customValues?, recurrence?, afterId?, beforeId? }` | `tasks.create`, or a guest with edit access to the List |
+| PATCH | `/w/:ws/tasks/:id` | Any of the create fields, plus `listId` to move it | `tasks.edit`, or a guest with edit access. Returns `{ task }`, plus `nextTask` when finishing a repeating task created the next one |
 | DELETE | `/w/:ws/tasks/:id` | — | `tasks.delete` (never guests). Deletes its subtasks |
 | POST | `/w/:ws/tasks/:id/lists` | `{ listId }` | Edit access to both Lists, and `multi_list` on for the target Space |
 | DELETE | `/w/:ws/tasks/:id/lists/:listId` | — | Edit access to that List |
@@ -123,6 +123,12 @@ Rules:
 - `customValues` is merged into the task's values; `null` removes one. Each value is validated
   against its field (see [Data model](data-model.md#custom-field-types)).
 - A subtask must be in its parent's List, and subtasks cannot have subtasks.
+- `recurrence` is `{ freq: 'daily' | 'weekly' | 'monthly' | 'yearly', interval?: 1–365, weekdays?: [0–6] }`
+  (weekdays for weekly, 0 = Sunday), or `null` to stop repeating. Top-level tasks only. When a
+  repeating task moves into a done status, a copy is created in the List's first open status, with
+  open copies of its subtasks, due on the next occurrence after its due date (or after today with no
+  due date), skipping dates already past. The rule moves to the copy, so the finished task no longer
+  repeats; its history gets a `recurred` entry and webhooks get `task.recurred`.
 - Moving a task to another List (`listId`) moves its subtasks too, and remaps statuses that do not
   exist in the new List.
 

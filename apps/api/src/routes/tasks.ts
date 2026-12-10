@@ -6,6 +6,7 @@ import {
   taskListLinkSchema,
   updateTaskSchema,
   validateFieldValue,
+  nextDueDate,
   type FieldType,
   type Permission,
 } from '@drippy/shared';
@@ -90,6 +91,55 @@ async function positionFor(ws: Scoped, listId: string, afterId?: string | null, 
   return atEnd(last?.position);
 }
 
+/**
+ * A repeating task was just finished: create the next one (with fresh copies
+ * of its subtasks) due on the next date, and move the rule to it, so
+ * reopening and finishing the old task again does not create a second copy.
+ */
+async function createNextOccurrence(a: Access, task: TaskRow, meta: Awaited<ReturnType<typeof listMeta>>) {
+  const rule = task.recurrence!;
+  const today = new Date().toISOString().slice(0, 10);
+  const open = meta.statuses.find((s) => s.category !== 'done') ?? meta.statuses[0]!;
+  const position = await positionFor(a.ws, task.listId);
+  const next = await a.ws.tx(async (ws) => {
+    const created = await ws.insert(tasks, {
+      listId: task.listId,
+      title: task.title,
+      description: task.description,
+      statusId: open.id,
+      priority: task.priority,
+      dueDate: nextDueDate(task.dueDate, rule, today),
+      assigneeIds: task.assigneeIds,
+      customValues: task.customValues,
+      recurrence: rule,
+      position,
+      createdBy: a.userId,
+    });
+    const subs = await ws.select(tasks, { where: eq(tasks.parentTaskId, task.id), orderBy: [tasks.position] });
+    if (subs.length)
+      await ws.insertMany(
+        tasks,
+        subs.map((s) => ({
+          listId: task.listId,
+          parentTaskId: created.id,
+          title: s.title,
+          description: s.description,
+          statusId: open.id,
+          priority: s.priority,
+          assigneeIds: s.assigneeIds,
+          customValues: s.customValues,
+          position: s.position,
+          createdBy: a.userId,
+        })),
+      );
+    await ws.update(tasks, eq(tasks.id, task.id), { recurrence: null });
+    return created;
+  });
+  await record(a, { objectType: 'task', objectId: next.id, action: 'created', change: { title: next.title, repeatsFrom: task.id } }, 'task');
+  await record(a, { objectType: 'task', objectId: task.id, action: 'recurred', change: { nextTaskId: next.id, dueDate: next.dueDate } }, 'task');
+  return next;
+}
+
 export function taskRoutes(app: FastifyInstance) {
   /** Every task in a List (with subtasks), plus tasks linked into it. */
   app.get('/w/:ws/lists/:id/tasks', async (req) => {
@@ -149,6 +199,7 @@ export function taskRoutes(app: FastifyInstance) {
     const meta = await listMeta(a.ws, body.listId);
 
     const parentTaskId = body.parentTaskId ?? null;
+    if (parentTaskId && body.recurrence) throw badRequest('Subtasks cannot repeat; make the parent task repeat');
     if (parentTaskId) {
       if (!meta.drips.subtasks) throw badRequest('Subtasks are turned off in this Space');
       const parent = await a.ws.one(tasks, eq(tasks.id, parentTaskId));
@@ -169,6 +220,7 @@ export function taskRoutes(app: FastifyInstance) {
       dueDate: body.dueDate ?? null,
       assigneeIds: body.assigneeIds ?? [],
       customValues: await cleanCustomValues(meta, body.customValues ?? {}),
+      recurrence: body.recurrence ?? null,
       position: await positionFor(a.ws, body.listId, body.afterId, body.beforeId, parentTaskId),
       createdBy: a.userId,
     });
@@ -197,7 +249,8 @@ export function taskRoutes(app: FastifyInstance) {
 
     const patch: Partial<typeof tasks.$inferInsert> = { updatedAt: new Date() };
     const change: Record<string, unknown> = {};
-    for (const k of ['title', 'description', 'priority', 'dueDate', 'assigneeIds'] as const) {
+    if (body.recurrence && task.parentTaskId) throw badRequest('Subtasks cannot repeat; make the parent task repeat');
+    for (const k of ['title', 'description', 'priority', 'dueDate', 'assigneeIds', 'recurrence'] as const) {
       if (body[k] !== undefined) {
         (patch as Record<string, unknown>)[k] = body[k];
         change[k] = body[k];
@@ -254,6 +307,12 @@ export function taskRoutes(app: FastifyInstance) {
       await record(a, { objectType: 'task', objectId: id, action: 'updated', change }, 'task');
     } else {
       await record(a, { objectType: 'task', objectId: id, action: 'moved' }, 'task');
+    }
+    const category = (statusId: string) => meta.statuses.find((s) => s.id === statusId)?.category;
+    const finished = statusChanged && category(updated.statusId) === 'done' && category(task.statusId) !== 'done';
+    if (finished && updated.recurrence && !updated.parentTaskId) {
+      const next = await createNextOccurrence(a, updated, meta);
+      return { task: { ...updated, recurrence: null }, nextTask: next };
     }
     return { task: updated };
   });

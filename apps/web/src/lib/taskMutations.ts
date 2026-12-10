@@ -10,6 +10,7 @@ export interface TaskPatch {
   dueDate?: string | null;
   assigneeIds?: string[];
   customValues?: Record<string, unknown>;
+  recurrence?: Task['recurrence'];
   listId?: string;
   afterId?: string | null;
   beforeId?: string | null;

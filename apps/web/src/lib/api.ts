@@ -1,3 +1,4 @@
+import type { Recurrence } from '@drippy/shared';
 import type { ViewConfig } from '@drippy/shared';
 
 export class ApiError extends Error {
@@ -124,6 +125,8 @@ export interface Task {
   dueDate: string | null;
   assigneeIds: string[];
   customValues: Record<string, unknown>;
+  /** How the task repeats; null when it doesn't. */
+  recurrence: Recurrence | null;
   position: string;
   createdAt: string;
   updatedAt: string;

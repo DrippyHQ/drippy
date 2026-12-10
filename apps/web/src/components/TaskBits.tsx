@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import { useDismiss } from '../lib/useDismiss.ts';
 import type { FieldDef, Member, Priority, Status } from '../lib/api.ts';
+import type { Recurrence } from '@drippy/shared';
 import { StatusDrop } from './Icon.tsx';
 import { PRIORITY_META, formatDue, initials, isOverdue } from '../lib/viewlogic.ts';
 
@@ -146,6 +147,75 @@ export function DueDate({
     <span className={`due ${!done && isOverdue(value) ? 'overdue' : ''}`} onClick={(e) => e.stopPropagation()}>
       <span className="due-label">{value ? formatDue(value) : '—'}</span>
       <input type="date" value={value ?? ''} disabled={disabled} onChange={(e) => onChange(e.target.value || null)} />
+    </span>
+  );
+}
+
+const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+const WEEKDAY_TITLES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+/** Picks how a task repeats: never, or every N days, weeks (on chosen weekdays), months or years. */
+export function RepeatPicker({
+  value,
+  dueDate,
+  onChange,
+  disabled,
+}: {
+  value: Recurrence | null;
+  dueDate: string | null;
+  onChange: (v: Recurrence | null) => void;
+  disabled?: boolean;
+}) {
+  const unit = { daily: 'days', weekly: 'weeks', monthly: 'months', yearly: 'years' };
+  const set = (p: Partial<Recurrence>) => onChange({ freq: 'weekly', interval: 1, ...value, ...p } as Recurrence);
+  const dueWeekday = dueDate ? new Date(`${dueDate}T00:00:00Z`).getUTCDay() : new Date().getDay();
+  const days = value?.weekdays?.length ? value.weekdays : [dueWeekday];
+  return (
+    <span className="repeat" onClick={(e) => e.stopPropagation()}>
+      <select
+        value={value?.freq ?? ''}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.value ? ({ freq: e.target.value, interval: value?.interval ?? 1 } as Recurrence) : null)}
+      >
+        <option value="">Doesn't repeat</option>
+        <option value="daily">Daily</option>
+        <option value="weekly">Weekly</option>
+        <option value="monthly">Monthly</option>
+        <option value="yearly">Yearly</option>
+      </select>
+      {value && (
+        <label className="muted small repeat-every">
+          every
+          <input
+            type="number"
+            min={1}
+            max={365}
+            value={value.interval ?? 1}
+            disabled={disabled}
+            onChange={(e) => Number(e.target.value) >= 1 && set({ interval: Math.min(365, Math.floor(Number(e.target.value))) })}
+          />
+          {(value.interval ?? 1) === 1 ? unit[value.freq].slice(0, -1) : unit[value.freq]}
+        </label>
+      )}
+      {value?.freq === 'weekly' && (
+        <span className="weekdays">
+          {WEEKDAYS.map((d, i) => (
+            <button
+              key={i}
+              type="button"
+              title={WEEKDAY_TITLES[i]}
+              disabled={disabled}
+              className={days.includes(i) ? 'on' : ''}
+              onClick={() => {
+                const nextDays = days.includes(i) ? days.filter((x) => x !== i) : [...days, i];
+                if (nextDays.length) set({ weekdays: nextDays.sort() });
+              }}
+            >
+              {d}
+            </button>
+          ))}
+        </span>
+      )}
     </span>
   );
 }

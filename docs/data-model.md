@@ -60,7 +60,7 @@ and a Board view grouped by status.
 
 | Table | Purpose |
 | --- | --- |
-| `tasks` | Title, description, `status_id`, `priority` (`urgent`, `high`, `normal`, `low` or null), `due_date`, `assignee_ids` (uuid array), `custom_values` (JSONB keyed by field id), `position` |
+| `tasks` | Title, description, `status_id`, `priority` (`urgent`, `high`, `normal`, `low` or null), `due_date`, `assignee_ids` (uuid array), `custom_values` (JSONB keyed by field id), `recurrence` (JSONB repeat rule or null), `position` |
 | `task_lists` | Shows a task in extra Lists without copying it (needs the "Tasks in several Lists" Drip). The task's home List stays `tasks.list_id` |
 | `comments` | Plain-text comments. Only the author can edit; the author or anyone with `members.manage` can delete |
 | `activity` | Append-only log of every change: actor, object, action, change. Shown as task history |

@@ -19,6 +19,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   guests' avatars. See [Design system](docs/design.md).
 
 ### Added
+- Repeating tasks: every N days, weeks (on chosen weekdays), months or years. Finishing one creates the
+  next, with its subtasks, due on the next date; a ↻ marks them in List and Board views.
 - Dark theme, switched from the foot of the sidebar and remembered in the browser; it follows the
   system setting until you choose.
 - Sign in with Google (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`): links to the account with the same
