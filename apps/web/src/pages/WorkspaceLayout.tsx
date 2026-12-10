@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
+import { useDismiss } from '../lib/useDismiss.ts';
 import { Link, Navigate, NavLink, Outlet, useNavigate } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { del, post, type Folder, type List, type Tree } from '../lib/api.ts';
@@ -52,6 +53,7 @@ function Sidebar() {
   const tree = useTree(ws);
   const can = useCan();
   const [switcher, setSwitcher] = useState(false);
+  const switcherRef = useDismiss<HTMLDivElement>(switcher, useCallback(() => setSwitcher(false), []));
   const [search, setSearch] = useState('');
   const inbox = useNotifications(ws);
   const [addingSpace, setAddingSpace] = useState(false);
@@ -67,7 +69,7 @@ function Sidebar() {
   const me = workspace.data?.me;
   return (
     <aside className="sidebar">
-      <div className="ws-switch">
+      <div className="ws-switch" ref={switcherRef}>
         <button className="ws-name" onClick={() => setSwitcher((s) => !s)}>
           <Logo size={24} />
           <span className="ws-label">
@@ -180,6 +182,7 @@ function SpaceNode({ spaceId, tree }: { spaceId: string; tree: Tree }) {
   const [open, setOpen] = useState(true);
   const [adding, setAdding] = useState<null | 'folder' | 'list'>(null);
   const [menu, setMenu] = useState(false);
+  const menuRef = useDismiss<HTMLSpanElement>(menu, useCallback(() => setMenu(false), []));
   const create = useWsMutation(ws, ({ kind, name }: { kind: 'folder' | 'list'; name: string }) =>
     post(`/w/${ws}/${kind}s`, { name, spaceId }),
   );
@@ -199,7 +202,7 @@ function SpaceNode({ spaceId, tree }: { spaceId: string; tree: Tree }) {
         </span>
         <span className="grow ellipsis">{space.name}</span>
         {(can('structure.manage') || can('settings.manage')) && (
-          <span className="row-actions">
+          <span className="row-actions" ref={menuRef}>
             <button className="icon-btn" onClick={() => setMenu(!menu)} title="Space options" aria-label="Space options">
               <Icon name="more" />
             </button>
