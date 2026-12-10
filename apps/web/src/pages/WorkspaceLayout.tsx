@@ -110,6 +110,7 @@ function Sidebar() {
         </NavLink>
         {can('members.manage') && <NavLink to={`/w/${ws}/settings/members`}>People</NavLink>}
         {can('members.manage') && <NavLink to={`/w/${ws}/settings/roles`}>Roles</NavLink>}
+        {!me?.isGuest && <NavLink to={`/w/${ws}/settings/integrations`}>Integrations</NavLink>}
       </nav>
 
       <div className="side-head">

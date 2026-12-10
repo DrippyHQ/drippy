@@ -91,7 +91,10 @@ mentions also by email), and search across tasks and Lists.
 
 Files: attach files to tasks, stored on a volume or in any S3-compatible bucket.
 
-Next: webhooks, REST API tokens, a calendar view, CSV import
+Integrations: a REST API with personal API tokens, and signed webhooks with retries, for n8n, Make,
+Zapier or your own code.
+
+Next: a calendar view, CSV import
 and export, Google sign-in.
 
 ## License

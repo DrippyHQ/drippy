@@ -16,6 +16,7 @@ Defined in [`packages/shared/src/permissions.ts`](../packages/shared/src/permiss
 | `members.manage` | Invite, remove and change the role of members and guests; set guest shares; delete anyone's comment |
 | `structure.manage` | Create, rename, archive and delete Spaces, Folders and Lists |
 | `settings.manage` | Edit statuses, custom fields and Drips |
+| `integrations.manage` | Add, change and delete webhooks |
 | `views.manage` | Create, edit and delete saved views |
 | `tasks.create` | Create tasks |
 | `tasks.edit` | Edit tasks |
@@ -60,6 +61,9 @@ A role's `kind` decides how much of the workspace someone sees.
 
 Guests are only notified about tasks they can see, and search only returns what is shared with
 them.
+
+Guests cannot create API tokens or see webhooks. Every member can create personal API tokens; a
+token has exactly its owner's permissions.
 
 Guests are free on every plan.
 

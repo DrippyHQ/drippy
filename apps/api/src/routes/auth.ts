@@ -174,14 +174,15 @@ export function authRoutes(app: FastifyInstance) {
   // ------------------------------------------------------------ the signed-in account
 
   app.get('/me', async (req) => {
-    const user = requireUser(req);
+    const user = requireUser(req, { allowToken: true });
     const u = await loadUser(user.id);
     return {
       user: publicUser(user),
       notifyByEmail: u.notifyByEmail,
       twoFactor: await twoFactorStatus(user.id),
       requireEmailVerification: config.requireEmailVerification,
-      workspaces: await workspacesForUser(user.id),
+      // An API token only knows its own workspace.
+      workspaces: (await workspacesForUser(user.id)).filter((w) => !req.tokenWorkspaceId || w.id === req.tokenWorkspaceId),
     };
   });
 

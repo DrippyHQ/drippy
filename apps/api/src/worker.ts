@@ -3,6 +3,7 @@ import { config } from './config.ts';
 import { deleteExpiredSessions } from './auth/sessions.ts';
 import { deleteExpiredAuthTokens } from './auth/tokens.ts';
 import { collectStorageGarbage } from './data/files.ts';
+import { deleteOldDeliveries, deliverDueWebhooks } from './data/webhooks.ts';
 
 /**
  * The worker runs slow and scheduled jobs from a Postgres-backed queue
@@ -18,6 +19,7 @@ export async function startWorker(log: Pick<Console, 'info' | 'error'>) {
   await boss.work('cleanup', async () => {
     await deleteExpiredSessions();
     await deleteExpiredAuthTokens();
+    await deleteOldDeliveries();
   });
   await boss.schedule('cleanup', '17 * * * *');
 
@@ -27,6 +29,23 @@ export async function startWorker(log: Pick<Console, 'info' | 'error'>) {
     while ((await collectStorageGarbage()) > 0);
   });
   await boss.schedule('storage-gc', '*/10 * * * *');
+  // Webhook deliveries are rows in Postgres; poll them every few seconds.
+  let stopped = false;
+  const pump = async () => {
+    while (!stopped) {
+      try {
+        if ((await deliverDueWebhooks()) === 0) await new Promise((r) => setTimeout(r, 3000));
+      } catch (err) {
+        log.error(err);
+        await new Promise((r) => setTimeout(r, 10_000));
+      }
+    }
+  };
+  void pump();
+
   log.info('worker started');
-  return () => boss.stop();
+  return async () => {
+    stopped = true;
+    await boss.stop();
+  };
 }

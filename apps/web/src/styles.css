@@ -1240,3 +1240,22 @@ code {
   display: block;
   color: var(--ink);
 }
+
+/* ---------------------------------------------------------------- integrations */
+.webhook {
+  border-top: 1px solid var(--line-2);
+  padding: 8px 0;
+}
+.event-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 4px 12px;
+  margin-top: 8px;
+}
+.card-box h2 {
+  font-size: 15px;
+  margin: 0;
+}
+.card-box > p {
+  margin: 0;
+}

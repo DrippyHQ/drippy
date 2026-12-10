@@ -156,3 +156,57 @@ export const notificationQuerySchema = z.object({
 });
 
 export const searchQuerySchema = z.object({ q: z.string().trim().min(1).max(200) });
+
+export const createApiTokenSchema = z.object({
+  name: z.string().trim().min(1).max(60),
+  /** Leave out for a token that never expires. */
+  expiresInDays: z.number().int().min(1).max(3650).optional(),
+});
+
+const eventName = z.string().regex(/^[a-z_]+\.[a-z_]+$/).max(60);
+export const createWebhookSchema = z.object({
+  url: z.url().max(2000),
+  /** Event names like "task.created"; empty for every event. */
+  events: z.array(eventName).max(50).default([]),
+});
+export const updateWebhookSchema = z.object({
+  url: z.url().max(2000).optional(),
+  events: z.array(eventName).max(50).optional(),
+  /** Switching it back on also clears the failure count. */
+  active: z.boolean().optional(),
+});
+
+/** Events webhooks can ask for. `<object>.<action>`, as in the activity log. */
+export const WEBHOOK_EVENTS = [
+  'task.created',
+  'task.updated',
+  'task.moved',
+  'task.deleted',
+  'task.linked',
+  'task.unlinked',
+  'task.commented',
+  'task.comment_edited',
+  'task.comment_deleted',
+  'task.attached',
+  'task.detached',
+  'space.created',
+  'space.updated',
+  'space.deleted',
+  'space.drips_changed',
+  'folder.created',
+  'folder.updated',
+  'folder.deleted',
+  'list.created',
+  'list.updated',
+  'list.deleted',
+  'list.statuses_reset',
+  'field.created',
+  'field.updated',
+  'field.deleted',
+  'view.created',
+  'view.updated',
+  'view.deleted',
+  'member.role_changed',
+  'member.shares_changed',
+  'member.removed',
+] as const;

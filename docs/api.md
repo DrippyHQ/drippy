@@ -5,13 +5,18 @@ Request bodies are validated with the schemas in
 [`packages/shared/src/schemas.ts`](../packages/shared/src/schemas.ts); that file is the exact
 contract for every body below.
 
-> v1 authenticates with the session cookie only. Personal API tokens and OAuth for integrations
-> are planned; until then the API is meant for the web app and for scripts that sign in first.
+Scripts and other apps use a **personal API token** (see [API tokens](#api-tokens)):
+
+```bash
+curl -H "Authorization: Bearer drp_…" https://drippy.example.com/api/w/<workspace id>/tree
+```
 
 ## Conventions
 
-- **Auth**: `POST /api/auth/login` sets an HTTP-only `drippy_session` cookie (30 days). Send it with
-  every request.
+- **Auth**: either an API token in `Authorization: Bearer drp_…`, or the HTTP-only `drippy_session`
+  cookie (30 days) that `POST /api/auth/login` sets, as the web app does. A token acts as the person who
+  made it, with their current role, **in one workspace only**: it works on `/api/w/<that workspace>/…`
+  and `GET /api/me`, and nowhere else (`403`, `code: token_not_allowed`).
 - **Workspace routes** start with `/api/w/:ws`, where `:ws` is the workspace id.
 - **Errors** look like `{ "error": "message", "code": "not_found" }`.
 
@@ -187,6 +192,71 @@ Notification kinds:
 The person who made the change is never notified, nor is anyone outside the workspace, nor a guest
 who cannot see the task. Each person gets at most one notification per change, the first kind in
 the table above that applies. Emails go only to people with `notifyByEmail` on.
+
+## API tokens
+
+| Method | Path | Body | Permission |
+| --- | --- | --- | --- |
+| GET | `/w/:ws/api-tokens` | — | Members. Your own tokens: `{ apiTokens: [{ id, name, prefix, lastUsedAt, expiresAt, createdAt }] }` |
+| POST | `/w/:ws/api-tokens` | `{ name, expiresInDays? }` | Members, signed in (not with a token). Returns `{ token, apiToken }`; the token is shown only once |
+| DELETE | `/w/:ws/api-tokens/:id` | — | Your own tokens |
+
+Guests cannot have tokens. A token stops working when it is revoked, expires, or its owner leaves the
+workspace. Only its SHA-256 is stored.
+
+## Webhooks
+
+| Method | Path | Body | Permission |
+| --- | --- | --- | --- |
+| GET | `/w/:ws/webhooks` | — | `integrations.manage` |
+| POST | `/w/:ws/webhooks` | `{ url, events? }` | `integrations.manage`, signed in. Returns `{ webhook, secret }`; the secret is shown only once |
+| PATCH | `/w/:ws/webhooks/:id` | `{ url?, events?, active? }` | `integrations.manage`, signed in. `active: true` also clears the failure count |
+| POST | `/w/:ws/webhooks/:id/secret` | — | `integrations.manage`, signed in. A new secret; the old one stops working |
+| DELETE | `/w/:ws/webhooks/:id` | — | `integrations.manage` |
+| POST | `/w/:ws/webhooks/:id/ping` | — | `integrations.manage`. Sends a `ping` event to this webhook |
+| GET | `/w/:ws/webhooks/:id/deliveries` | — | `integrations.manage`. The last 50: `{ id, event, state: pending\|delivered\|failed, attempts, lastStatus, lastError, createdAt }` |
+
+**Events** are named `<object>.<action>`, the same as the task history: `task.created`, `task.updated`,
+`task.moved`, `task.deleted`, `task.linked`, `task.unlinked`, `task.commented`, `task.comment_edited`,
+`task.comment_deleted`, `task.attached`, `task.detached`, `space.*`, `folder.*`, `list.*`, `field.*`,
+`view.*` (`created`, `updated`, `deleted`), `space.drips_changed`, `list.statuses_reset`,
+`member.role_changed`, `member.shares_changed`, `member.removed`. The full list is `WEBHOOK_EVENTS` in
+[`packages/shared/src/schemas.ts`](../packages/shared/src/schemas.ts). Leave `events` empty for all of them.
+
+Each delivery is a `POST` with a JSON body:
+
+```json
+{
+  "id": "0193…",                      // the delivery id, also in the Drippy-Delivery header
+  "event": "task.created",
+  "occurredAt": "2026-12-10T09:30:00.000Z",
+  "workspaceId": "…",
+  "actorId": "…",                    // who made the change
+  "object": { "type": "task", "id": "…" },
+  "change": { "title": "Write launch post" },
+  "task": { "id": "…", "title": "…", "statusId": "…", … }   // task events: the task as it was then; null if deleted
+}
+```
+
+Headers: `Drippy-Event`, `Drippy-Delivery`, and `Drippy-Signature: t=<unix seconds>,v1=<hex>`, where
+`v1` is the HMAC-SHA256 of `"<t>.<raw body>"` with the webhook's secret. Check it, and reject a `t`
+more than five minutes old:
+
+```js
+import { createHmac, timingSafeEqual } from 'node:crypto';
+
+function verify(secret, rawBody, header) {
+  const { t, v1 } = Object.fromEntries(header.split(',').map((p) => p.split('=')));
+  if (Math.abs(Date.now() / 1000 - Number(t)) > 300) return false;
+  const expected = createHmac('sha256', secret).update(`${t}.${rawBody}`).digest('hex');
+  return timingSafeEqual(Buffer.from(expected), Buffer.from(v1));
+}
+```
+
+Answer with any `2xx` within 10 seconds. Anything else is retried after 1 minute, 5 minutes,
+30 minutes, 2, 6, 12 and 24 hours, then marked failed. After 20 failed deliveries in a row the webhook
+switches itself off. Deliveries can arrive more than once and out of order: use `id` to drop repeats.
+Redirects are not followed.
 
 ## Live updates
 
