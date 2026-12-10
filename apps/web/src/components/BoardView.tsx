@@ -171,6 +171,11 @@ function Card({ task, meta, members, overlay }: { task: Task; meta: ListMeta; me
           </span>
         )}
         {meta.drips.due_dates && task.dueDate && <span className={`small ${isOverdue(task.dueDate) && meta.statuses.find((s) => s.id === task.statusId)?.category !== 'done' ? 'overdue' : 'muted'}`}>{formatDue(task.dueDate)}</span>}
+        {!!task.openBlockers && (
+          <span className="small dep-warn" title={`Waiting on ${task.openBlockers} unfinished task${task.openBlockers === 1 ? '' : 's'}`}>
+            ⧗ {task.openBlockers}
+          </span>
+        )}
         {task.recurrence && (
           <span className="small muted" title={describeRecurrence(task.recurrence)}>
             ↻

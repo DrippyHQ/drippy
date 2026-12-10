@@ -15,6 +15,7 @@ import {
   type Notification,
   type Comment,
   type Attachment,
+  type DependencyRef,
   type Activity,
 } from './api.ts';
 
@@ -72,7 +73,7 @@ export const useTask = (ws: string, id: string) =>
   useQuery({
     queryKey: keys.task(ws, id),
     queryFn: () =>
-      get<{ task: Task; subtasks: Task[]; comments: Comment[]; activity: Activity[]; alsoInListIds: string[]; attachments: Attachment[] }>(
+      get<{ task: Task; subtasks: Task[]; comments: Comment[]; activity: Activity[]; alsoInListIds: string[]; attachments: Attachment[]; blockedBy: DependencyRef[]; blocking: DependencyRef[] }>(
         `/w/${ws}/tasks/${id}`,
       ),
   });

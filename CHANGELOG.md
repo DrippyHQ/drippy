@@ -19,6 +19,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   guests' avatars. See [Design system](docs/design.md).
 
 ### Added
+- Task dependencies: mark a task as waiting on others (any List). The task panel shows "Waiting on" and
+  "Blocking", rows show ⧗ with the number of unfinished blockers, and finishing a blocked task asks first.
+  Loops are refused. Webhook events `task.dependency_added` and `task.dependency_removed`.
 - Repeating tasks: every N days, weeks (on chosen weekdays), months or years. Finishing one creates the
   next, with its subtasks, due on the next date; a ↻ marks them in List and Board views.
 - Dark theme, switched from the foot of the sidebar and remembered in the browser; it follows the

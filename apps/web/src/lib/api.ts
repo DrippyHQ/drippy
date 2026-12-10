@@ -132,6 +132,17 @@ export interface Task {
   updatedAt: string;
   linked?: boolean;
   commentCount?: number;
+  /** Unfinished tasks this one waits on (List endpoint only). */
+  openBlockers?: number;
+}
+/** A task this one waits on, or that waits on it. */
+export interface DependencyRef {
+  id: string;
+  title: string;
+  listId: string;
+  statusId: string;
+  dueDate: string | null;
+  done: boolean;
 }
 export interface Attachment {
   id: string;

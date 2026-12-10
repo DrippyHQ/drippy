@@ -884,6 +884,41 @@ a.btn {
 .picker-btn:hover:not(:disabled) {
   background: var(--surface-2);
 }
+.dep {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+}
+.dep a {
+  color: var(--ink);
+  text-decoration: none;
+}
+.dep a:hover {
+  text-decoration: underline;
+}
+.dep-done a {
+  color: var(--ink-3);
+  text-decoration: line-through;
+}
+.dep-mark {
+  width: 16px;
+  text-align: center;
+  color: var(--ink-3);
+}
+.dep-done .dep-mark {
+  color: var(--accent);
+}
+.dep-warn,
+.dep-badge {
+  color: #b7791f;
+  font-weight: 500;
+}
+.dep-add {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
 .repeat {
   display: inline-flex;
   align-items: center;

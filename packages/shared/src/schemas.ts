@@ -198,6 +198,8 @@ export const WEBHOOK_EVENTS = [
   'task.attached',
   'task.detached',
   'task.recurred',
+  'task.dependency_added',
+  'task.dependency_removed',
   'space.created',
   'space.updated',
   'space.deleted',

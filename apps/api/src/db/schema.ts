@@ -12,6 +12,7 @@ import {
   index,
   uniqueIndex,
   primaryKey,
+  check,
   unique,
   customType,
   foreignKey,
@@ -387,6 +388,25 @@ export const taskLists = pgTable(
   ],
 );
 
+/** "task_id is blocked by depends_on_id": the blocker should be finished first. */
+export const taskDependencies = pgTable(
+  'task_dependencies',
+  {
+    workspaceId: workspaceRef(),
+    taskId: uuid('task_id').notNull(),
+    dependsOnId: uuid('depends_on_id').notNull(),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.taskId, t.dependsOnId] }),
+    index('task_dependencies_depends_idx').on(t.workspaceId, t.dependsOnId),
+    wsFk('task_dependencies_task_fk', [t.workspaceId, t.taskId], [tasks.workspaceId, tasks.id]).onDelete('cascade'),
+    wsFk('task_dependencies_depends_fk', [t.workspaceId, t.dependsOnId], [tasks.workspaceId, tasks.id]).onDelete('cascade'),
+    check('task_dependencies_not_self', sql`${t.taskId} <> ${t.dependsOnId}`),
+  ],
+);
+
 export const comments = pgTable(
   'comments',
   {
@@ -561,6 +581,7 @@ export const TENANT_TABLES = {
   views,
   tasks,
   taskLists,
+  taskDependencies,
   comments,
   activity,
   notifications,
