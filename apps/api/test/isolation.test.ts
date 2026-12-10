@@ -68,6 +68,9 @@ function attacks(w: string) {
     ['PUT', `${w}/members/${A.member.id}/shares`, { shares: [] }],
     ['POST', `${w}/invites`, { email: 'x@example.com', roleId: A.role.id }],
     ['DELETE', `${w}/invites/${A.invite.id}`],
+    ['GET', `${w}/notifications`],
+    ['POST', `${w}/notifications/read`, {}],
+    ['GET', `${w}/search?q=launch`],
   ] as [string, string, unknown?][];
 }
 
@@ -81,7 +84,8 @@ describe('tenant isolation', () => {
 
   it("blocks another workspace's ids through your own workspace", async () => {
     // Skip the routes that act on the workspace itself; they are Bob's own.
-    const cross = attacks(B.w).filter(([, url]) => url !== B.w && !url.endsWith('/tree'));
+    const own = ['/tree', '/notifications', '/notifications/read', '/search?q=launch'];
+    const cross = attacks(B.w).filter(([, url]) => url !== B.w && !own.some((o) => url.endsWith(o)));
     for (const [method, url, body] of cross) {
       const res = await bob.req(method, url, body);
       expect([400, 404], `${method} ${url} -> ${res.body}`).toContain(res.statusCode);

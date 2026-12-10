@@ -15,6 +15,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   are encrypted with `DRIPPY_SECRET_KEY`.
 - Security notice emails when a password or two-factor setting changes.
 - Invites are emailed.
+- Inbox: notifications when you are assigned, @mentioned, or a task you own or are assigned gets a
+  comment or a new status. Assignments and mentions are also emailed (switch off under Your account).
+  Live unread count in the sidebar.
+- @mentions in comments, with a picker after typing `@`.
+- Search across task titles, descriptions and List names, from the sidebar. Guests only find what is
+  shared with them.
 - Admin commands `user:reset-link`, `user:verify-email` and `user:2fa-reset`.
 - CI on GitHub Actions: type check, tests against Postgres 18, and the web build.
 - Documentation in `docs/`: self-hosting, development, architecture, data model, permissions and

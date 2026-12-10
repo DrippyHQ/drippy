@@ -38,6 +38,7 @@ export interface User {
 }
 export interface Session {
   user: User;
+  notifyByEmail: boolean;
   twoFactor: { enabled: boolean; recoveryCodesLeft: number };
   requireEmailVerification: boolean;
   workspaces: WorkspaceSummary[];
@@ -173,4 +174,21 @@ export interface Share {
   scopeType: 'space' | 'folder' | 'list';
   scopeId: string;
   canEdit: boolean;
+}
+
+export interface Notification {
+  id: string;
+  kind: 'assigned' | 'mentioned' | 'commented' | 'status_changed';
+  data: { commentId?: string; statusName?: string };
+  readAt: string | null;
+  createdAt: string;
+  taskId: string;
+  taskTitle: string;
+  listId: string;
+  actorId: string | null;
+  actorName: string | null;
+}
+export interface SearchResults {
+  tasks: { id: string; title: string; listId: string; listName: string; parentTaskId: string | null; statusName: string; statusColor: string }[];
+  lists: { id: string; name: string; spaceId: string; spaceName: string }[];
 }

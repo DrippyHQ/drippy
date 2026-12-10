@@ -58,6 +58,9 @@ A role's `kind` decides how much of the workspace someone sees.
 - The sidebar shows guests their shared Lists plus the Spaces and Folders above them, nothing else.
 - Anything hidden from a guest returns `404`, as if it did not exist.
 
+Guests are only notified about tasks they can see, and search only returns what is shared with
+them.
+
 Guests are free on every plan.
 
 ## Invites

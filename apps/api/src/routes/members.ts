@@ -8,7 +8,7 @@ import {
   rolePermissions,
 } from '@drippy/shared';
 import { access, parse, requireUser } from '../server.ts';
-import { guestShares, invites, members, roles, users } from '../db/schema.ts';
+import { guestShares, invites, members, notifications, roles, users } from '../db/schema.ts';
 import { badRequest, forbidden, notFound } from '../lib/errors.ts';
 import { acceptInvite, inviteForToken } from '../data/invites.ts';
 import { newToken, sha256 } from '../auth/sessions.ts';
@@ -100,6 +100,7 @@ export function memberRoutes(app: FastifyInstance) {
       if (count <= 1) throw badRequest('A workspace needs at least one owner');
     }
     await a.ws.delete(members, eq(members.id, id));
+    await a.ws.delete(notifications, eq(notifications.userId, member.userId));
     await record(a, { objectType: 'member', objectId: id, action: 'removed' }, 'members');
     return { ok: true };
   });

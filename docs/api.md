@@ -41,8 +41,8 @@ contract for every body below.
 | POST | `/auth/verify-email/resend` | — | Signed in. Sends a new link |
 | POST | `/auth/password/forgot` | `{ email }` | Emails a reset link (`/reset-password/<token>`, 1 hour) if the account exists. Always `{ ok: true }` |
 | POST | `/auth/password/reset` | `{ token, password }` | Sets the password, confirms the email, signs the account out everywhere. Two-factor stays on |
-| GET | `/me` | — | `{ user: { id, email, name, emailVerified }, twoFactor: { enabled, recoveryCodesLeft }, requireEmailVerification, workspaces: [{ id, name, roleName, roleKind }] }` |
-| PATCH | `/me` | `{ name }` | |
+| GET | `/me` | — | `{ user: { id, email, name, emailVerified }, notifyByEmail, twoFactor: { enabled, recoveryCodesLeft }, requireEmailVerification, workspaces: [{ id, name, roleName, roleKind }] }` |
+| PATCH | `/me` | `{ name?, notifyByEmail? }` | `notifyByEmail` turns off the emails for assignments and mentions; the Inbox still gets them |
 | POST | `/me/password` | `{ currentPassword, newPassword }` | Signs out every other session |
 | POST | `/me/2fa/setup` | — | `{ secret, otpauthUri }` for the authenticator app. Nothing changes until `enable` |
 | POST | `/me/2fa/enable` | `{ code }` | Turns two-factor on; returns `{ recoveryCodes }` (ten, shown once). Signs out every other session |
@@ -157,6 +157,27 @@ browser; the API stores them.
 | GET | `/invites/:token` | — | Public. `{ invite: { email, workspaceName, roleName } }` |
 | POST | `/invites/:token/accept` | — | Signed in with the invited email. Returns `{ workspaceId }` |
 
+## Inbox and search
+
+| Method | Path | Body | Permission |
+| --- | --- | --- | --- |
+| GET | `/w/:ws/notifications?unread=true&before=<iso time>&limit=50` | — | Any. The caller's own notifications, newest first: `{ notifications: [{ id, kind, data, readAt, createdAt, taskId, taskTitle, listId, actorId, actorName }], unread }` |
+| POST | `/w/:ws/notifications/read` | `{ ids? }` | Any. Marks those (or, without `ids`, all) read. Returns `{ unread }` |
+| GET | `/w/:ws/search?q=` | — | Any. `{ tasks: [{ id, title, listId, listName, parentTaskId, statusName, statusColor }], lists: [{ id, name, spaceId, spaceName }] }`: up to 30 tasks whose title or description contains every word, title matches first, and 10 Lists by name. Only what the caller can see; archived Lists are left out |
+
+Notification kinds:
+
+| Kind | Who gets it | Email |
+| --- | --- | --- |
+| `mentioned` | People mentioned in a comment or task description, written `@[Name](user-id)` | Yes |
+| `assigned` | People newly added as assignees | Yes |
+| `commented` | The task's assignees and creator, on a new comment | No |
+| `status_changed` | The task's assignees and creator; `data.statusName` is the new status | No |
+
+The person who made the change is never notified, nor is anyone outside the workspace, nor a guest
+who cannot see the task. Each person gets at most one notification per change, the first kind in
+the table above that applies. Emails go only to people with `notifyByEmail` on.
+
 ## Live updates
 
 Open a WebSocket to `/api/w/:ws/live` (the session cookie authenticates it; close code `4401`
@@ -166,8 +187,8 @@ means not allowed). The server sends one JSON message per change:
 { "workspaceId": "…", "topic": "task", "ids": ["…"], "actorId": "…" }
 ```
 
-Topics: `task`, `comment`, `structure`, `settings`, `members`, `views`. Guests receive
-`{ "topic": "…" }` only. Refetch what you show for that topic; the payload never contains data.
+Topics: `task`, `comment`, `structure`, `settings`, `members`, `views`, `notifications`. Guests receive
+`{ "topic": "…" }` only. `notifications` goes only to the people it is for, as `{ "topic": "notifications" }`. Refetch what you show for that topic; the payload never contains data.
 
 ## Health
 

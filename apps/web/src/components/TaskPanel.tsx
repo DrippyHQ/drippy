@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { del, patch, post, type ListMeta } from '../lib/api.ts';
 import { keys, useListMeta, useMembers, useSession, useTask, useTaskRights, useTree } from '../lib/queries.ts';
+import { MentionText, MentionTextarea } from './Mentions.tsx';
 import { useCreateTask, useDeleteTask, useUpdateTask, type TaskPatch } from '../lib/taskMutations.ts';
 import { DueDate, FieldValue, PeoplePicker, PriorityPicker, StatusPill, hue } from './TaskBits.tsx';
 import { InlineInput } from './InlineInput.tsx';
@@ -212,17 +213,20 @@ export function TaskPanel({
                   </button>
                 )}
               </div>
-              <div className="comment-body">{c.body}</div>
+              <div className="comment-body">
+                <MentionText text={c.body} members={members} />
+              </div>
             </div>
           </div>
         ))}
         {rights.comment && (
           <div className="composer">
-            <textarea
-              placeholder="Write a comment… (⌘/Ctrl + Enter to send)"
+            <MentionTextarea
+              placeholder="Write a comment… Type @ to mention someone. (⌘/Ctrl + Enter to send)"
               value={comment}
-              onChange={(e) => setComment(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && (e.metaKey || e.ctrlKey) && sendComment()}
+              onChange={setComment}
+              members={members}
+              onSubmit={sendComment}
             />
             <button className="btn small primary" disabled={!comment.trim()} onClick={sendComment}>
               Comment

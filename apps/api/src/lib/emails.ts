@@ -40,3 +40,19 @@ export const securityNoticeMail = (to: string, name: string, what: string): Mail
     `If this was you, there is nothing to do. If it was not, reset your password at ${config.appUrl}/forgot-password and tell the person who runs your Drippy.` +
     sign,
 });
+
+const WHAT: Record<string, string> = {
+  assigned: 'assigned you to',
+  mentioned: 'mentioned you on',
+  commented: 'commented on',
+  status_changed: 'changed the status of',
+};
+
+export const notificationMail = (to: string, actor: string, kind: string, taskTitle: string, workspaceName: string, link: string): Mail => ({
+  to,
+  subject: `${actor} ${WHAT[kind] ?? 'updated'} "${taskTitle}"`,
+  text:
+    `${actor} ${WHAT[kind] ?? 'updated'} "${taskTitle}" in ${workspaceName}.\n\nOpen it: ${link}\n\n` +
+    `You get these emails when you're assigned or mentioned. Turn them off under Your account.` +
+    sign,
+});

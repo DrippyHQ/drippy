@@ -100,6 +100,18 @@ Postgres row-level security is a planned second guard, not part of v1.
   Turning it on, changing the password and resetting it sign out other sessions, and send a security
   notice by email.
 
+## Notifications and search
+
+After a task or comment changes, `notify()` (`src/data/notifications.ts`) works out who should
+hear about it (mentions, new assignees, the assignees and creator), drops the actor, anyone not in
+the workspace and guests who cannot see the task, writes one `notifications` row per person, and
+publishes a `notifications` event that only those people's sockets receive. Assignments and
+mentions also go out by email, without making the request wait.
+
+Search is plain `ILIKE` over task titles and descriptions and List names, limited to what the caller
+can see. It is fast enough for tens of thousands of tasks per workspace; a `pg_trgm` index or full
+text search can come when a workspace outgrows it.
+
 ## Web app
 
 React 19, React Router and TanStack Query. Each screen reads through hooks in `src/lib/queries.ts`.

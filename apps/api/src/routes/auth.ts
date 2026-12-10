@@ -175,8 +175,10 @@ export function authRoutes(app: FastifyInstance) {
 
   app.get('/me', async (req) => {
     const user = requireUser(req);
+    const u = await loadUser(user.id);
     return {
       user: publicUser(user),
+      notifyByEmail: u.notifyByEmail,
       twoFactor: await twoFactorStatus(user.id),
       requireEmailVerification: config.requireEmailVerification,
       workspaces: await workspacesForUser(user.id),
@@ -185,9 +187,10 @@ export function authRoutes(app: FastifyInstance) {
 
   app.patch('/me', async (req) => {
     const user = requireUser(req);
-    const { name } = parse(updateProfileSchema, req.body);
-    await db.update(users).set({ name }).where(eq(users.id, user.id));
-    return { user: { ...publicUser(user), name } };
+    const body = parse(updateProfileSchema, req.body);
+    if (body.name !== undefined || body.notifyByEmail !== undefined) await db.update(users).set(body).where(eq(users.id, user.id));
+    const u = await loadUser(user.id);
+    return { user: { ...publicUser(user), name: u.name }, notifyByEmail: u.notifyByEmail };
   });
 
   /** Changing the password signs out every other session. */

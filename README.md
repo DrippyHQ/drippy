@@ -85,8 +85,11 @@ live updates.
 Accounts: email verification, password reset, and two-factor sign-in (authenticator app plus
 recovery codes) for everyone. Invites go out by email when a mail server is set up.
 
-Next: attachments (S3-compatible storage), notifications inbox, @mentions, webhooks, REST API tokens,
-CSV import and export, Google sign-in.
+Collaboration: an Inbox for assignments, @mentions, comments and status changes (assignments and
+mentions also by email), and search across tasks and Lists.
+
+Next: attachments (S3-compatible storage), webhooks, REST API tokens, a calendar view, CSV import
+and export, Google sign-in.
 
 ## License
 

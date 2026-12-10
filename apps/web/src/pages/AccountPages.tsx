@@ -181,6 +181,7 @@ export function AccountPage() {
         <h1>Your account</h1>
         <p className="muted">{session.data.user.email}</p>
         <ProfileForm name={session.data.user.name} />
+        <EmailSettings on={session.data.notifyByEmail} />
         <PasswordForm />
         <TwoFactor enabled={session.data.twoFactor.enabled} left={session.data.twoFactor.recoveryCodesLeft} />
       </div>
@@ -209,6 +210,23 @@ function ProfileForm({ name: initial }: { name: string }) {
       </div>
       {error && <p className="error">{error}</p>}
     </form>
+  );
+}
+
+function EmailSettings({ on }: { on: boolean }) {
+  const qc = useQueryClient();
+  return (
+    <div className="card-box">
+      <h2>Email notifications</h2>
+      <label className="row gap small">
+        <input
+          type="checkbox"
+          checked={on}
+          onChange={(e) => patch('/me', { notifyByEmail: e.target.checked }).then(() => qc.invalidateQueries({ queryKey: keys.me }))}
+        />
+        Email me when someone assigns me a task or mentions me. Everything else stays in the Inbox.
+      </label>
+    </div>
   );
 }
 

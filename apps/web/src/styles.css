@@ -1109,3 +1109,97 @@ code {
 .btn.danger {
   border-color: var(--danger);
 }
+
+/* ---------------------------------------------------------------- inbox, search, mentions */
+.side-search {
+  margin: 6px 4px 0;
+}
+.side-search input,
+.side-search input:focus {
+  width: 100%;
+  background: var(--side-hover);
+  border: 1px solid transparent;
+  color: white;
+  border-radius: 6px;
+  padding: 6px 8px;
+}
+.side-search input::placeholder {
+  color: var(--side-ink);
+  opacity: 0.7;
+}
+.badge {
+  margin-left: auto;
+  background: var(--accent);
+  color: white;
+  border-radius: 999px;
+  font-size: 11px;
+  padding: 0 7px;
+  line-height: 18px;
+}
+.inbox,
+.search-results {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0;
+}
+.inbox-item {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  text-align: left;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  margin-bottom: 6px;
+  cursor: pointer;
+  color: var(--ink-2);
+}
+.inbox-item.unread {
+  color: var(--ink);
+  border-left: 3px solid var(--accent);
+}
+.inbox-item:hover {
+  background: var(--line-2);
+}
+.search-results li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line-2);
+}
+.status-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex: none;
+}
+.mention {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-radius: 4px;
+  padding: 0 3px;
+  font-weight: 500;
+}
+.mention-box {
+  position: relative;
+}
+.mention-box textarea {
+  width: 100%;
+}
+.mention-menu {
+  top: auto;
+  bottom: 100%;
+}
+.menu-item.active {
+  background: var(--line-2);
+}
+.composer .mention-box {
+  align-self: stretch;
+}
+.side-search input:focus {
+  background: var(--side-hover);
+  color: white;
+}

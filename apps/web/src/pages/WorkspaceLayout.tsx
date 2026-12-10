@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, Navigate, NavLink, Outlet, useNavigate } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { del, post, type Folder, type List, type Tree } from '../lib/api.ts';
-import { useCan, useLiveUpdates, useSession, useTree, useWorkspace, useWsId, useWsMutation } from '../lib/queries.ts';
+import { useCan, useLiveUpdates, useNotifications, useSession, useTree, useWorkspace, useWsId, useWsMutation } from '../lib/queries.ts';
 import { Logo } from '../components/Logo.tsx';
 import { InlineInput } from '../components/InlineInput.tsx';
 import { VerifyEmailBanner } from './AccountPages.tsx';
@@ -50,6 +50,8 @@ function Sidebar() {
   const tree = useTree(ws);
   const can = useCan();
   const [switcher, setSwitcher] = useState(false);
+  const [search, setSearch] = useState('');
+  const inbox = useNotifications(ws);
   const [addingSpace, setAddingSpace] = useState(false);
   const createSpace = useWsMutation(ws, (name: string) => post(`/w/${ws}/spaces`, { name }));
 
@@ -92,7 +94,20 @@ function Sidebar() {
 
       {me?.isGuest && <div className="guest-note">You're a guest here. You see only what's been shared with you.</div>}
 
+      <form
+        className="side-search"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (search.trim()) nav(`/w/${ws}/search?q=${encodeURIComponent(search.trim())}`);
+        }}
+      >
+        <input type="search" placeholder="Search tasks and Lists" value={search} onChange={(e) => setSearch(e.target.value)} />
+      </form>
+
       <nav className="side-nav">
+        <NavLink to={`/w/${ws}/inbox`}>
+          Inbox {!!inbox.data?.unread && <span className="badge">{inbox.data.unread}</span>}
+        </NavLink>
         {can('members.manage') && <NavLink to={`/w/${ws}/settings/members`}>People</NavLink>}
         {can('members.manage') && <NavLink to={`/w/${ws}/settings/roles`}>Roles</NavLink>}
       </nav>
