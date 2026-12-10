@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyReply } from 'fastify';
 import { eq } from 'drizzle-orm';
 import {
   changePasswordSchema,
+  deleteAccountSchema,
   disableTwoFactorSchema,
   forgotPasswordSchema,
   loginSchema,
@@ -37,10 +38,11 @@ import {
 import { parse, requireUser } from '../server.ts';
 import { HttpError, badRequest } from '../lib/errors.ts';
 import { sendMailInBackground } from '../lib/mailer.ts';
-import { resetPasswordMail, securityNoticeMail, verifyEmailMail } from '../lib/emails.ts';
+import { accountDeletedMail, resetPasswordMail, securityNoticeMail, verifyEmailMail } from '../lib/emails.ts';
 import { workspacesForUser } from '../data/workspaces.ts';
 import { emailPrefsOf } from '../data/notifications.ts';
 import { avatarUrl } from '../data/avatars.ts';
+import { accountDeletionPlan, deleteAccount } from '../data/accounts.ts';
 import { googleAuthStart, googleEnabled, googleProfile, safeNext, type GoogleProfile } from '../auth/google.ts';
 import { config } from '../config.ts';
 
@@ -322,6 +324,31 @@ export function authRoutes(app: FastifyInstance) {
     await disableTwoFactor(user.id);
     sendMailInBackground(securityNoticeMail(u.email, u.name, 'two-factor authentication was turned off'), req.log);
     return { ok: true };
+  });
+
+  /** What deleting the account would do, for the confirmation screen. */
+  app.get('/me/deletion', async (req) => {
+    const user = requireUser(req);
+    return accountDeletionPlan(user.id);
+  });
+
+  /**
+   * Deletes the account for good. Needs the email typed out, the password (if the account
+   * has one) and a two-factor code (if it is on). Refused while the person is the last owner
+   * of a workspace others use.
+   */
+  app.delete('/me', limited, async (req, reply) => {
+    const user = requireUser(req);
+    const { confirmEmail, password, code } = parse(deleteAccountSchema, req.body ?? {});
+    const u = await loadUser(user.id);
+    if (confirmEmail.toLowerCase() !== u.email.toLowerCase()) throw badRequest('Type your email address to confirm');
+    if (u.passwordHash && !(await verifyPassword(u.passwordHash, password ?? '')))
+      throw new HttpError(400, 'Your password is wrong', 'bad_credentials');
+    if (twoFactorOn(u)) await requireSecondFactor(user.id, code ?? '');
+    const result = await deleteAccount(user.id);
+    sendMailInBackground(accountDeletedMail(u.email, u.name), req.log);
+    reply.clearCookie(SESSION_COOKIE, { path: '/' });
+    return { ok: true, ...result };
   });
 
   /** New recovery codes replace the old ones. */

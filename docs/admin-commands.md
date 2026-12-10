@@ -40,6 +40,7 @@ pnpm --filter @drippy/api exec tsx src/main.ts admin workspace:list
 | `user:reset-link` | `--email` | `{ email, link, expiresInMinutes }`: a password reset link to hand over yourself, for servers without email or a lost inbox |
 | `user:verify-email` | `--email` | `{ email, emailVerified: true }`. Marks the address as confirmed |
 | `user:2fa-reset` | `--email` | Turns two-factor off and signs the account out everywhere. Check who is asking first |
+| `user:delete` | `--email`, `--confirm` (the same email) | `{ deleted, deletedWorkspaces }`. Deletes the account for a data-deletion request, the same as deleting it under Your account. Refused while the person is the last owner of a workspace other people use |
 
 ## Status
 

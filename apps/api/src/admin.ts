@@ -3,6 +3,7 @@ import { parseArgs } from 'node:util';
 import {
   AdminError,
   createWorkspaceFor,
+  deleteUserByEmail,
   deleteWorkspace,
   exportWorkspace,
   getWorkspaceInfo,
@@ -41,6 +42,9 @@ const USAGE = `Usage: drippy admin <command> [options]
   user:reset-link   --email <email>            A password reset link to hand over (works 1 hour)
   user:verify-email --email <email>            Mark an email address as confirmed
   user:2fa-reset    --email <email>            Turn two-factor off and sign the account out everywhere
+  user:delete       --email <email> --confirm <email>
+                                               Delete an account (a data-deletion request). Refused while
+                                               they are the last owner of a workspace others use
 
 Limits JSON: {"maxMembers": 10, "maxGuests": 50}. Leave a key out for no limit.`;
 
@@ -145,6 +149,12 @@ export async function runAdmin(argv: string[]): Promise<unknown> {
 
     case 'user:2fa-reset':
       return resetTwoFactor(need(o.email, 'email'));
+
+    case 'user:delete': {
+      const email = need(o.email, 'email');
+      if (o.confirm !== email) throw new AdminError('Pass --confirm with the same email to delete an account');
+      return deleteUserByEmail(email);
+    }
 
     default:
       throw new AdminError(`Unknown command "${command}".\n\n${USAGE}`);

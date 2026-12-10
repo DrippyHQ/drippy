@@ -53,6 +53,12 @@ export const updateProfileSchema = z.object({
 export const changePasswordSchema = z.object({ currentPassword: z.string().max(200).optional(), newPassword: password });
 export const totpCodeSchema = z.object({ code: secondFactor });
 /** Turning two-factor off needs the password and a current code. */
+/** Deleting your account: type your email to confirm; password and code when the account has them. */
+export const deleteAccountSchema = z.object({
+  confirmEmail: z.string().trim().max(254),
+  password: z.string().max(200).optional(),
+  code: secondFactor.optional(),
+});
 export const disableTwoFactorSchema = z.object({ password: z.string().max(200).optional(), code: secondFactor });
 
 export const createWorkspaceSchema = z.object({ name });

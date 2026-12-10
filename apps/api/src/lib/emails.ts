@@ -41,6 +41,15 @@ export const securityNoticeMail = (to: string, name: string, what: string): Mail
     sign,
 });
 
+export const accountDeletedMail = (to: string, name: string): Mail => ({
+  to,
+  subject: 'Your Drippy account was deleted',
+  text:
+    `Hi ${name},\n\nYour Drippy account and your personal data were deleted. Tasks and comments you wrote stay with your teams, without your name.\n\n` +
+    `If you did not do this, tell the person who runs your Drippy straight away.` +
+    sign,
+});
+
 const WHAT: Record<string, string> = {
   assigned: 'assigned you to',
   mentioned: 'mentioned you on',

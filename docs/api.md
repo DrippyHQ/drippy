@@ -53,6 +53,8 @@ curl -H "Authorization: Bearer drp_…" https://drippy.example.com/api/w/<worksp
 | POST | `/me/avatar` | multipart, field `file` | Your profile photo: PNG, JPEG, WebP or GIF up to 2 MB (`413` past that). Returns `{ avatarUrl }` |
 | DELETE | `/me/avatar` | — | Back to initials |
 | GET | `/avatars/:userId` | — | The photo. Only your own, or someone who shares a workspace with you (`404` otherwise). `avatarUrl` in `/me` and the members list carries a version, so it caches |
+| GET | `/me/deletion` | — | What deleting the account would do: `{ blocking, alone }`, each a list of `{ id, name }` workspaces. `blocking`: you are their last owner and others use them. `alone`: nobody else is in them, so they go too |
+| DELETE | `/me` | `{ confirmEmail, password?, code? }` | Deletes the account for good. `password` when the account has one, `code` when two-factor is on. `409 last_owner` while `blocking` isn't empty. Tasks and comments stay, without the name; the person is unassigned everywhere. Returns `{ ok, deletedWorkspaces }` and signs out |
 | POST | `/me/password` | `{ currentPassword, newPassword }` | Signs out every other session. Accounts without a password (made with Google) leave out `currentPassword` to set their first one |
 | POST | `/me/2fa/setup` | — | `{ secret, otpauthUri }` for the authenticator app. Nothing changes until `enable` |
 | POST | `/me/2fa/enable` | `{ code }` | Turns two-factor on; returns `{ recoveryCodes }` (ten, shown once). Signs out every other session |

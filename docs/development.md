@@ -58,6 +58,8 @@ Fastify's `inject`, no network needed.
 | `test/inbox.test.ts` | Who is notified of what (guests only for tasks they can see), read state, email setting, search and its guest filter |
 | `test/attachments.test.ts` | Upload, download headers, size limit, guest rights, file clean-up after deletes |
 | `test/integrations.test.ts` | API tokens (one workspace only, follow the owner's role), webhook permissions, signed delivery, retries, private-address check |
+| `test/avatars.test.ts` | Profile photos: who can see them, replacing, removing, type and size limits |
+| `test/accounts.test.ts` | Leaving a workspace, deleting an account (confirmation, last-owner rule, what stays), `user:delete` |
 | `test/admin.test.ts` | Operator commands: workspace status, plan limits, export and import |
 
 Tests never send email: without `SMTP_URL`, emails land in an in-memory `outbox` (`src/lib/mailer.ts`)
