@@ -236,7 +236,9 @@ function SpaceNode({ spaceId, tree }: { spaceId: string; tree: Tree }) {
         <span className="space-badge" style={{ background: space.color }}>
           {space.name.trim().charAt(0).toUpperCase()}
         </span>
-        <span className="grow ellipsis">{space.name}</span>
+        <NavLink className="grow ellipsis space-link" to={`/w/${ws}/s/${spaceId}`} title={`${space.name} overview`}>
+          {space.name}
+        </NavLink>
         {(can('structure.manage') || can('settings.manage')) && (
           <span className="row-actions" ref={menuRef}>
             <button className="icon-btn" onClick={() => setMenu(!menu)} title="Space options" aria-label="Space options">

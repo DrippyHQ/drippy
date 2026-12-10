@@ -197,6 +197,9 @@ export const notificationQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
 });
 
+/** The caller's own date, so overdue counts match what they see. */
+export const overviewQuerySchema = z.object({ today: z.iso.date().optional() });
+
 export const searchQuerySchema = z.object({ q: z.string().trim().min(1).max(200) });
 
 export const createApiTokenSchema = z.object({

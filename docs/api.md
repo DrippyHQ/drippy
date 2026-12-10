@@ -102,6 +102,7 @@ Every route that checks a password, token or code is limited to 10 requests a mi
 | POST | `/w/:ws/fields` | `{ scopeType, scopeId, name, type, config? }` | `settings.manage` |
 | PATCH | `/w/:ws/fields/:id` | `{ name?, config? }` | `settings.manage` |
 | DELETE | `/w/:ws/fields/:id` | — | `settings.manage` |
+| GET | `/w/:ws/spaces/:id/overview?today=YYYY-MM-DD` | — | Members (guests `404`). Counts for the Space overview: `{ space, today, totals: { total, open, done, overdue, dueThisWeek, noDueDate, unassigned }, byStatus: [{ name, color, category, count }], byPriority: [{ priority, count }], byAssignee: [{ userId, name, open, overdue }] }`. Top-level tasks in Lists that aren't archived. `today` (the caller's date) defaults to the server's UTC date |
 | GET | `/w/:ws/spaces/:id/drips` | — | Members only. `{ drips: { priority: true, … } }` |
 | PUT | `/w/:ws/spaces/:id/drips` | `{ drips: [{ key, enabled }] }` | `settings.manage`. Only the keys sent change |
 

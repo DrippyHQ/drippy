@@ -87,8 +87,12 @@ time tracking · live updates · works on phones.
 Accounts: email verification, password reset, and two-factor sign-in (authenticator app plus
 recovery codes) for everyone. Invites go out by email when a mail server is set up.
 
-Collaboration: an Inbox for assignments, @mentions, comments and status changes (assignments and
-mentions also by email), and search across tasks and Lists.
+Collaboration: an Inbox for assignments, @mentions, comments and status changes, with tabs; follow any
+task; choose which of these also come by email, or get one daily digest; profile photos; and search
+across tasks and Lists. Each Space has an overview with simple counts and charts.
+
+Your data: leave a workspace, or delete your account (and `drippy admin user:delete` for deletion
+requests).
 
 Files: attach files to tasks, stored on a volume or in any S3-compatible bucket.
 
