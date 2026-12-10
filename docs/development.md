@@ -60,6 +60,7 @@ Fastify's `inject`, no network needed.
 | `test/integrations.test.ts` | API tokens (one workspace only, follow the owner's role), webhook permissions, signed delivery, retries, private-address check |
 | `test/avatars.test.ts` | Profile photos: who can see them, replacing, removing, type and size limits |
 | `test/accounts.test.ts` | Leaving a workspace, deleting an account (confirmation, last-owner rule, what stays), `user:delete` |
+| `test/overview.test.ts` | Space overview counts, members only |
 | `test/admin.test.ts` | Operator commands: workspace status, plan limits, export and import |
 
 Tests never send email: without `SMTP_URL`, emails land in an in-memory `outbox` (`src/lib/mailer.ts`)

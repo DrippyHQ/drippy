@@ -50,6 +50,7 @@ function attacks(w: string) {
     ['PATCH', `${w}/fields/${A.field.id}`, { name: 'pwned' }],
     ['DELETE', `${w}/fields/${A.field.id}`],
     ['GET', `${w}/spaces/${A.space.id}/drips`],
+    ['GET', `${w}/spaces/${A.space.id}/overview`],
     ['PUT', `${w}/spaces/${A.space.id}/drips`, { drips: [{ key: 'priority', enabled: false }] }],
     ['GET', `${w}/tasks/${A.task.id}`],
     ['POST', `${w}/tasks`, { listId: A.list.id, title: 'x' }],

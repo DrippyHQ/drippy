@@ -24,6 +24,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   guests' avatars. See [Design system](docs/design.md).
 
 ### Added
+- Space overview: click a Space's name for open, overdue, due-this-week and done counts, and bars for
+  tasks by status, open tasks per person and by priority. Advanced reporting stays out of core.
 - Delete your account under Your account (type your email, plus password and two-factor code), and
   `drippy admin user:delete` for data-deletion requests. Workspaces only you were in go too; the last
   owner of a shared workspace has to hand it over first. Leave a workspace from the workspace menu.

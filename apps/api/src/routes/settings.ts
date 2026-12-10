@@ -1,12 +1,13 @@
 import type { FastifyInstance } from 'fastify';
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
-import { createFieldSchema, putDripsSchema, putStatusesSchema, scopeSchema, updateFieldSchema } from '@drippy/shared';
+import { createFieldSchema, overviewQuerySchema, putDripsSchema, putStatusesSchema, scopeSchema, updateFieldSchema } from '@drippy/shared';
 import { access, parse } from '../server.ts';
 import { drips, fieldDefs, statuses } from '../db/schema.ts';
 import { atEnd, between } from '../lib/position.ts';
 import { badRequest, notFound } from '../lib/errors.ts';
 import { listMeta, listsInScope, remapTaskStatuses, requireScope, spaceDrips } from '../data/meta.ts';
+import { spaceOverview } from '../data/overview.ts';
 import { record } from '../data/activity.ts';
 
 const idParam = z.object({ id: z.uuid() });
@@ -143,6 +144,16 @@ export function settingsRoutes(app: FastifyInstance) {
     const { id } = parse(idParam, req.params);
     await requireScope(a.ws, 'space', id);
     return { drips: await spaceDrips(a.ws, id) };
+  });
+
+  /** Counts for the Space overview page. Members only; guests see Lists, not Spaces. */
+  app.get('/w/:ws/spaces/:id/overview', async (req) => {
+    const a = await access(req);
+    if (a.isGuest) throw notFound();
+    const { id } = parse(idParam, req.params);
+    await requireScope(a.ws, 'space', id);
+    const { today } = parse(overviewQuerySchema, req.query);
+    return spaceOverview(a.ws, id, today ?? new Date().toISOString().slice(0, 10));
   });
 
   app.put('/w/:ws/spaces/:id/drips', async (req) => {
