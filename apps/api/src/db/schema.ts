@@ -440,6 +440,36 @@ export const notifications = pgTable(
   ],
 );
 
+/** Files attached to a task. The bytes live in file storage under `storage_key`. */
+export const attachments = pgTable(
+  'attachments',
+  {
+    id: pk(),
+    workspaceId: workspaceRef(),
+    taskId: uuid('task_id').notNull(),
+    uploadedBy: uuid('uploaded_by').references(() => users.id, { onDelete: 'set null' }),
+    name: text('name').notNull(),
+    contentType: text('content_type').notNull(),
+    size: integer('size').notNull(),
+    storageKey: text('storage_key').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('attachments_task_idx').on(t.workspaceId, t.taskId),
+    wsFk('attachments_task_fk', [t.workspaceId, t.taskId], [tasks.workspaceId, tasks.id]).onDelete('cascade'),
+  ],
+);
+
+/**
+ * Storage keys whose attachment row is gone (deleted directly, or with its
+ * task, List, Space or workspace). A database trigger fills it; the worker
+ * deletes the files and the rows.
+ */
+export const storageGarbage = pgTable('storage_garbage', {
+  storageKey: text('storage_key').primaryKey(),
+  createdAt: createdAt(),
+});
+
 /** Every table that holds one workspace's data. Used by the isolation tests. */
 export const TENANT_TABLES = {
   roles,
@@ -458,4 +488,5 @@ export const TENANT_TABLES = {
   comments,
   activity,
   notifications,
+  attachments,
 } as const;

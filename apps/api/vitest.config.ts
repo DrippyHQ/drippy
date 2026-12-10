@@ -4,7 +4,7 @@ const TEST_DB = process.env.TEST_DATABASE_URL ?? 'postgres://drippy:drippy@local
 
 export default defineConfig({
   test: {
-    env: { DATABASE_URL: TEST_DB, MIGRATE: 'false' },
+    env: { DATABASE_URL: TEST_DB, MIGRATE: 'false', STORAGE_DIR: '/tmp/drippy-test-files' },
     globalSetup: './test/global-setup.ts',
     fileParallelism: false,
     testTimeout: 20_000,

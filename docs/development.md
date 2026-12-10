@@ -56,6 +56,7 @@ Fastify's `inject`, no network needed.
 | `test/tasks.test.ts` | Ordering, custom field validation, status inheritance and remapping, Drips, moving tasks, history |
 | `test/account.test.ts` | Email verification, password reset and change, two-factor sign-in and recovery codes, account admin commands, invite emails |
 | `test/inbox.test.ts` | Who is notified of what (guests only for tasks they can see), read state, email setting, search and its guest filter |
+| `test/attachments.test.ts` | Upload, download headers, size limit, guest rights, file clean-up after deletes |
 | `test/admin.test.ts` | Operator commands: workspace status, plan limits, export and import |
 
 Tests never send email: without `SMTP_URL`, emails land in an in-memory `outbox` (`src/lib/mailer.ts`)

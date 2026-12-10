@@ -20,6 +20,8 @@ import { viewRoutes } from './routes/views.ts';
 import { memberRoutes } from './routes/members.ts';
 import { liveRoutes } from './routes/live.ts';
 import { inboxRoutes } from './routes/inbox.ts';
+import { attachmentRoutes } from './routes/attachments.ts';
+import multipart from '@fastify/multipart';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -66,6 +68,7 @@ export async function buildServer(opts: { logger?: boolean } = {}) {
   await app.register(cookie);
   await app.register(rateLimit, { global: false });
   await app.register(websocket);
+  await app.register(multipart, { limits: { fileSize: config.storage.maxUploadMb * 1024 * 1024, files: 1 } });
 
   app.decorateRequest('user', null);
   app.addHook('onRequest', async (req) => {
@@ -94,6 +97,7 @@ export async function buildServer(opts: { logger?: boolean } = {}) {
       viewRoutes(api);
       memberRoutes(api);
       inboxRoutes(api);
+      attachmentRoutes(api);
       liveRoutes(api);
     },
     { prefix: '/api' },

@@ -119,6 +119,16 @@ Rules:
 - Moving a task to another List (`listId`) moves its subtasks too, and remaps statuses that do not
   exist in the new List.
 
+## Files
+
+| Method | Path | Body | Permission |
+| --- | --- | --- | --- |
+| POST | `/w/:ws/tasks/:id/attachments` | `multipart/form-data` with one `file` field | Edit access to the task (`tasks.edit`, or a guest with edit access). At most `MAX_UPLOAD_MB` (`413`, `code: too_large`). Returns `{ attachment: { id, taskId, uploadedBy, name, contentType, size, createdAt } }` |
+| GET | `/w/:ws/attachments/:id` | — | Can see the task. The file. Images, PDFs and plain text open in the browser; everything else (SVG and HTML included) downloads. `?download=1` always downloads |
+| DELETE | `/w/:ws/attachments/:id` | — | The uploader, or a member with `tasks.edit`. Guests only remove their own |
+
+`GET /w/:ws/tasks/:id` lists the task's `attachments`.
+
 ## Comments
 
 | Method | Path | Body | Permission |

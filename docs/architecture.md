@@ -1,12 +1,12 @@
 # Architecture
 
 Drippy is one TypeScript codebase with as few moving parts as possible. A self-hosted install is
-one container image and Postgres.
+one container image, Postgres, and a folder or bucket for attachments.
 
 ```
 browser ── HTTP + WebSocket ──▶ api  ─┐
                                       ├──▶ Postgres (data, job queue, change notifications)
-                                worker┘
+                                worker┘    file storage (a volume, or an S3-compatible bucket)
 ```
 
 ## Repository layout
@@ -99,6 +99,14 @@ Postgres row-level security is a planned second guard, not part of v1.
   codes. The secret is sealed with AES-256-GCM under `DRIPPY_SECRET_KEY` (`src/auth/crypto.ts`).
   Turning it on, changing the password and resetting it sign out other sessions, and send a security
   notice by email.
+
+## Files
+
+`src/lib/storage.ts` stores attachments in a folder (`STORAGE_DIR`, a Docker volume) or an
+S3-compatible bucket (`S3_BUCKET`), streaming uploads through a size limit so nothing large is held
+in memory. Downloads always go through the API's permission check; there are no public or signed
+URLs. Deleting an `attachments` row, directly or by cascade, fires a trigger that queues the file in
+`storage_garbage`; the worker's `storage-gc` job deletes queued files every ten minutes.
 
 ## Notifications and search
 

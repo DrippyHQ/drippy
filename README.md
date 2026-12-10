@@ -14,7 +14,8 @@ docker compose up -d
 
 Open <http://localhost:3000> and create an account. The first workspace is yours.
 
-A self-hosted Drippy is one image (started as the API and again as the worker) plus Postgres.
+A self-hosted Drippy is one image (started as the API and again as the worker) plus Postgres, and a
+volume (or an S3-compatible bucket) for attachments.
 Before you put it on a server, read [Self-hosting](docs/self-hosting.md).
 
 ## Documentation
@@ -88,7 +89,9 @@ recovery codes) for everyone. Invites go out by email when a mail server is set 
 Collaboration: an Inbox for assignments, @mentions, comments and status changes (assignments and
 mentions also by email), and search across tasks and Lists.
 
-Next: attachments (S3-compatible storage), webhooks, REST API tokens, a calendar view, CSV import
+Files: attach files to tasks, stored on a volume or in any S3-compatible bucket.
+
+Next: webhooks, REST API tokens, a calendar view, CSV import
 and export, Google sign-in.
 
 ## License

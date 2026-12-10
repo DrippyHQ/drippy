@@ -2,6 +2,7 @@ import { PgBoss } from 'pg-boss';
 import { config } from './config.ts';
 import { deleteExpiredSessions } from './auth/sessions.ts';
 import { deleteExpiredAuthTokens } from './auth/tokens.ts';
+import { collectStorageGarbage } from './data/files.ts';
 
 /**
  * The worker runs slow and scheduled jobs from a Postgres-backed queue
@@ -19,6 +20,13 @@ export async function startWorker(log: Pick<Console, 'info' | 'error'>) {
     await deleteExpiredAuthTokens();
   });
   await boss.schedule('cleanup', '17 * * * *');
+
+  // Files of deleted attachments, tasks, Lists, Spaces and workspaces.
+  await boss.createQueue('storage-gc');
+  await boss.work('storage-gc', async () => {
+    while ((await collectStorageGarbage()) > 0);
+  });
+  await boss.schedule('storage-gc', '*/10 * * * *');
   log.info('worker started');
   return () => boss.stop();
 }
