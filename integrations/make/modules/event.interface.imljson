@@ -1,0 +1,124 @@
+[
+  {
+    "name": "id",
+    "type": "text",
+    "label": "Delivery ID"
+  },
+  {
+    "name": "event",
+    "type": "text",
+    "label": "Event"
+  },
+  {
+    "name": "occurredAt",
+    "type": "date",
+    "label": "Occurred at"
+  },
+  {
+    "name": "workspaceId",
+    "type": "text",
+    "label": "Workspace ID"
+  },
+  {
+    "name": "actorId",
+    "type": "text",
+    "label": "Who made the change"
+  },
+  {
+    "name": "object",
+    "type": "collection",
+    "label": "Object",
+    "spec": [
+      {
+        "name": "type",
+        "type": "text",
+        "label": "Type"
+      },
+      {
+        "name": "id",
+        "type": "text",
+        "label": "ID"
+      }
+    ]
+  },
+  {
+    "name": "change",
+    "type": "any",
+    "label": "Change"
+  },
+  {
+    "name": "task",
+    "type": "collection",
+    "label": "Task",
+    "spec": [
+      {
+        "name": "id",
+        "type": "text",
+        "label": "ID"
+      },
+      {
+        "name": "listId",
+        "type": "text",
+        "label": "List ID"
+      },
+      {
+        "name": "parentTaskId",
+        "type": "text",
+        "label": "Parent task ID"
+      },
+      {
+        "name": "title",
+        "type": "text",
+        "label": "Title"
+      },
+      {
+        "name": "description",
+        "type": "text",
+        "label": "Description"
+      },
+      {
+        "name": "statusId",
+        "type": "text",
+        "label": "Status ID"
+      },
+      {
+        "name": "priority",
+        "type": "text",
+        "label": "Priority"
+      },
+      {
+        "name": "dueDate",
+        "type": "date",
+        "label": "Due date"
+      },
+      {
+        "name": "assigneeIds",
+        "type": "array",
+        "label": "Assignee user IDs",
+        "spec": {
+          "type": "text"
+        }
+      },
+      {
+        "name": "customValues",
+        "type": "any",
+        "label": "Custom field values"
+      },
+      {
+        "name": "createdBy",
+        "type": "text",
+        "label": "Created by"
+      },
+      {
+        "name": "createdAt",
+        "type": "date",
+        "label": "Created at"
+      },
+      {
+        "name": "updatedAt",
+        "type": "date",
+        "label": "Updated at"
+      }
+    ]
+  }
+]

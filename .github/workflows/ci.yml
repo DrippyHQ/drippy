@@ -33,3 +33,20 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+
+  # The n8n node is published to npm on its own, so it has its own lockfile and job.
+  n8n-node:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: integrations/n8n
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm test
+      - name: Make app files are valid JSON
+        working-directory: integrations/make
+        run: for f in $(find . -name '*.json' -o -name '*.imljson'); do node -e "JSON.parse(require('fs').readFileSync('$f','utf8'))" || exit 1; done

@@ -1,0 +1,21 @@
+{
+  "url": "{{parameters.baseUrl}}/api/w/{{parameters.workspaceId}}",
+  "method": "GET",
+  "headers": {
+    "Authorization": "Bearer {{parameters.apiToken}}"
+  },
+  "response": {
+    "metadata": {
+      "type": "text",
+      "value": "{{body.workspace.name}}"
+    },
+    "error": {
+      "message": "[{{statusCode}}] {{body.error}}"
+    }
+  },
+  "log": {
+    "sanitize": [
+      "request.headers.authorization"
+    ]
+  }
+}

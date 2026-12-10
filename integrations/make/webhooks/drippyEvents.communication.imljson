@@ -1,0 +1,10 @@
+{
+  "respond": {
+    "status": 200,
+    "body": {
+      "ok": true
+    }
+  },
+  "output": "{{body}}",
+  "condition": "{{body.event != 'ping'}}"
+}

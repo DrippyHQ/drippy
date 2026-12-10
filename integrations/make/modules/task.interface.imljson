@@ -1,0 +1,70 @@
+[
+  {
+    "name": "id",
+    "type": "text",
+    "label": "ID"
+  },
+  {
+    "name": "listId",
+    "type": "text",
+    "label": "List ID"
+  },
+  {
+    "name": "parentTaskId",
+    "type": "text",
+    "label": "Parent task ID"
+  },
+  {
+    "name": "title",
+    "type": "text",
+    "label": "Title"
+  },
+  {
+    "name": "description",
+    "type": "text",
+    "label": "Description"
+  },
+  {
+    "name": "statusId",
+    "type": "text",
+    "label": "Status ID"
+  },
+  {
+    "name": "priority",
+    "type": "text",
+    "label": "Priority"
+  },
+  {
+    "name": "dueDate",
+    "type": "date",
+    "label": "Due date"
+  },
+  {
+    "name": "assigneeIds",
+    "type": "array",
+    "label": "Assignee user IDs",
+    "spec": {
+      "type": "text"
+    }
+  },
+  {
+    "name": "customValues",
+    "type": "any",
+    "label": "Custom field values"
+  },
+  {
+    "name": "createdBy",
+    "type": "text",
+    "label": "Created by"
+  },
+  {
+    "name": "createdAt",
+    "type": "date",
+    "label": "Created at"
+  },
+  {
+    "name": "updatedAt",
+    "type": "date",
+    "label": "Updated at"
+  }
+]

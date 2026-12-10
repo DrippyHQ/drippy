@@ -1,0 +1,25 @@
+[
+  {
+    "label": "Tasks",
+    "modules": [
+      "createTask",
+      "updateTask",
+      "getTask",
+      "deleteTask",
+      "listTasks",
+      "searchTasks"
+    ]
+  },
+  {
+    "label": "Comments",
+    "modules": [
+      "createComment"
+    ]
+  },
+  {
+    "label": "Triggers",
+    "modules": [
+      "watchEvents"
+    ]
+  }
+]

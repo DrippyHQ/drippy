@@ -1,0 +1,27 @@
+[
+  {
+    "name": "id",
+    "type": "text",
+    "label": "ID"
+  },
+  {
+    "name": "taskId",
+    "type": "text",
+    "label": "Task ID"
+  },
+  {
+    "name": "authorId",
+    "type": "text",
+    "label": "Author ID"
+  },
+  {
+    "name": "body",
+    "type": "text",
+    "label": "Comment"
+  },
+  {
+    "name": "createdAt",
+    "type": "date",
+    "label": "Created at"
+  }
+]

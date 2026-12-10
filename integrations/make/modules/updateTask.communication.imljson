@@ -1,0 +1,8 @@
+{
+  "url": "/tasks/{{parameters.taskId}}",
+  "method": "PATCH",
+  "body": "{{omit(parameters, 'taskId')}}",
+  "response": {
+    "output": "{{body.task}}"
+  }
+}

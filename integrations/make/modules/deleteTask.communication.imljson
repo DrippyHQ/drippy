@@ -1,0 +1,7 @@
+{
+  "url": "/tasks/{{parameters.taskId}}",
+  "method": "DELETE",
+  "response": {
+    "output": {}
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "url": "/tasks",
+  "method": "POST",
+  "body": "{{parameters}}",
+  "response": {
+    "output": "{{body.task}}"
+  }
+}

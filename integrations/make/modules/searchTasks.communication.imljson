@@ -1,0 +1,11 @@
+{
+  "url": "/search",
+  "method": "GET",
+  "qs": {
+    "q": "{{parameters.q}}"
+  },
+  "response": {
+    "iterate": "{{body.tasks}}",
+    "output": "{{item}}"
+  }
+}

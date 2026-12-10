@@ -1,0 +1,12 @@
+{
+  "url": "/tree",
+  "method": "GET",
+  "response": {
+    "iterate": "{{body.lists}}",
+    "output": {
+      "label": "{{item.name}}",
+      "value": "{{item.id}}"
+    },
+    "filter": "{{!item.archived}}"
+  }
+}

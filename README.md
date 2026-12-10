@@ -53,6 +53,7 @@ The web app runs on <http://localhost:5173>. More in [Development](docs/developm
 apps/api         Fastify API, worker, migrations and admin commands: one image, four roles (api | worker | migrate | admin)
 apps/web         React + Vite + TanStack Query
 packages/shared  Permissions, Drips, field types and request schemas used by both
+integrations/    n8n nodes and the Make app, published on their own
 ```
 
 - **Postgres does everything.** Data, the job queue (pg-boss), and live updates (LISTEN/NOTIFY → WebSocket).
@@ -97,7 +98,8 @@ requests).
 Files: attach files to tasks, stored on a volume or in any S3-compatible bucket.
 
 Integrations: a REST API with personal API tokens, and signed webhooks with retries, for n8n, Make,
-Zapier or your own code.
+Zapier or your own code. Ready-made [n8n nodes and a Make app](integrations/README.md) are in
+`integrations/`.
 
 Moving in and out: CSV export of any List, import from CSV, Asana, ClickUp and Trello, and a full
 workspace export for owners.

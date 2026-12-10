@@ -1,0 +1,8 @@
+{
+  "url": "/lists/{{parameters.listId}}/tasks",
+  "method": "GET",
+  "response": {
+    "iterate": "{{body.tasks}}",
+    "output": "{{item}}"
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "name": "n8n-nodes-drippy",
+  "version": "0.1.0",
+  "description": "n8n nodes for Drippy: create and update tasks, add comments, and start workflows from Drippy webhooks",
+  "license": "MIT",
+  "keywords": [
+    "n8n-community-node-package",
+    "drippy"
+  ],
+  "homepage": "https://github.com/DrippyHQ/drippy/tree/main/integrations/n8n",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/DrippyHQ/drippy.git",
+    "directory": "integrations/n8n"
+  },
+  "main": "index.js",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc && cp nodes/Drippy/drippy.svg dist/nodes/Drippy/ && cp nodes/Drippy/drippy.svg dist/nodes/DrippyTrigger/",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run build && node --test test/*.test.js"
+  },
+  "n8n": {
+    "n8nNodesApiVersion": 1,
+    "credentials": [
+      "dist/credentials/DrippyApi.credentials.js"
+    ],
+    "nodes": [
+      "dist/nodes/Drippy/Drippy.node.js",
+      "dist/nodes/DrippyTrigger/DrippyTrigger.node.js"
+    ]
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "n8n-workflow": "^2.50.0",
+    "typescript": "^5.9.0"
+  },
+  "peerDependencies": {
+    "n8n-workflow": "*"
+  }
+}

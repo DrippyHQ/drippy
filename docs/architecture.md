@@ -27,6 +27,7 @@ apps/web           React + Vite single-page app
   src/components/    List view, Board view, task panel, filters, field editors
   src/lib/           API client, React Query hooks, view logic (filter, sort, group)
 packages/shared    Code used by both apps: request schemas (zod), permissions, Drips, field types
+integrations/      n8n nodes (npm package) and the Make app; outside the pnpm workspace, each ships on its own
 ```
 
 ## One image, three roles

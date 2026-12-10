@@ -1,0 +1,9 @@
+[
+  {
+    "name": "listId",
+    "type": "select",
+    "label": "List",
+    "required": true,
+    "options": "rpc://listLists"
+  }
+]
