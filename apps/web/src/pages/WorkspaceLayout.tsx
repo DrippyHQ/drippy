@@ -85,6 +85,18 @@ function Sidebar() {
   }
 
   const me = workspace.data?.me;
+
+  async function leave() {
+    if (!me || !confirm(`Leave ${workspace.data?.workspace.name}? You lose access until someone invites you again.`)) return;
+    try {
+      await del(`/w/${ws}/members/${me.memberId}`);
+      await qc.invalidateQueries();
+      nav('/');
+    } catch (err) {
+      alert((err as Error).message);
+    }
+  }
+
   return (
     <aside className="sidebar">
       <div className="ws-switch" ref={switcherRef}>
@@ -113,6 +125,11 @@ function Sidebar() {
             <Link to="/account" className="menu-item">
               Your account
             </Link>
+            {me && (
+              <button className="menu-item" onClick={() => void leave()}>
+                Leave this workspace
+              </button>
+            )}
             <button className="menu-item" onClick={logout}>
               Sign out
             </button>

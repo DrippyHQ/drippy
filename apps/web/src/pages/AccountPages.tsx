@@ -3,7 +3,7 @@ import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-r
 import { useQueryClient } from '@tanstack/react-query';
 import QRCode from 'qrcode';
 import type { EmailPrefs } from '@drippy/shared';
-import { del, patch, post, type Member, type User } from '../lib/api.ts';
+import { del, get, patch, post, type Member, type User } from '../lib/api.ts';
 import { Face } from '../components/TaskBits.tsx';
 import { keys, useSession } from '../lib/queries.ts';
 import { Logo } from '../components/Logo.tsx';
@@ -193,6 +193,7 @@ export function AccountPage() {
         )}
         <PasswordForm hasPassword={session.data.hasPassword} />
         <TwoFactor enabled={session.data.twoFactor.enabled} left={session.data.twoFactor.recoveryCodesLeft} hasPassword={session.data.hasPassword} />
+        <DeleteAccount email={session.data.user.email} hasPassword={session.data.hasPassword} twoFactor={session.data.twoFactor.enabled} />
       </div>
     </div>
   );
@@ -232,6 +233,84 @@ function PhotoForm({ user }: { user: User }) {
       </div>
       <p className="muted small">PNG, JPEG, WebP or GIF, up to 2 MB. People in your workspaces see it.</p>
       {(error || remove.error) && <p className="error">{error || remove.error}</p>}
+    </div>
+  );
+}
+
+interface DeletionPlan {
+  blocking: { id: string; name: string }[];
+  alone: { id: string; name: string }[];
+}
+
+/** Deleting the account, behind its own button so it is never one click away. */
+function DeleteAccount({ email, hasPassword, twoFactor }: { email: string; hasPassword: boolean; twoFactor: boolean }) {
+  const qc = useQueryClient();
+  const nav = useNavigate();
+  const [open, setOpen] = useState(false);
+  const [plan, setPlan] = useState<DeletionPlan | null>(null);
+  const [form, setForm] = useState({ confirmEmail: '', password: '', code: '' });
+  const { submit, error, busy } = useSubmit(async () => {
+    await del('/me', {
+      confirmEmail: form.confirmEmail,
+      ...(hasPassword ? { password: form.password } : {}),
+      ...(twoFactor ? { code: form.code } : {}),
+    });
+    qc.clear();
+    nav('/login');
+  });
+  async function start() {
+    setPlan(await get<DeletionPlan>('/me/deletion'));
+    setOpen(true);
+  }
+  return (
+    <div className="card-box danger-zone">
+      <h2>Delete your account</h2>
+      <p className="muted small">
+        Your account, sign-ins, photo and notifications are deleted for good. Tasks and comments you wrote stay with your teams, without your name.
+      </p>
+      {!open ? (
+        <button className="btn danger" onClick={() => void start()}>
+          Delete my account…
+        </button>
+      ) : plan?.blocking.length ? (
+        <p className="error">
+          You're the only owner of {plan.blocking.map((w) => w.name).join(', ')}. Make someone else an owner first, or delete{' '}
+          {plan.blocking.length === 1 ? 'that workspace' : 'those workspaces'}.
+        </p>
+      ) : (
+        <form onSubmit={submit} className="stack">
+          {!!plan?.alone.length && (
+            <p className="small">
+              Nobody else is in {plan.alone.map((w) => w.name).join(', ')}, so {plan.alone.length === 1 ? 'it is' : 'they are'} deleted too.
+            </p>
+          )}
+          <label>
+            Type <b>{email}</b> to confirm
+            <input required value={form.confirmEmail} onChange={(e) => setForm({ ...form, confirmEmail: e.target.value })} autoComplete="off" />
+          </label>
+          {hasPassword && (
+            <label>
+              Password
+              <input required type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} autoComplete="current-password" />
+            </label>
+          )}
+          {twoFactor && (
+            <label>
+              Code from your authenticator app
+              <input required inputMode="numeric" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} autoComplete="one-time-code" />
+            </label>
+          )}
+          {error && <p className="error">{error}</p>}
+          <div className="row gap">
+            <button className="btn danger" disabled={busy || form.confirmEmail.trim().toLowerCase() !== email.toLowerCase()}>
+              Delete my account for good
+            </button>
+            <button type="button" className="btn ghost" onClick={() => setOpen(false)}>
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
     </div>
   );
 }

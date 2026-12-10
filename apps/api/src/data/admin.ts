@@ -18,6 +18,7 @@ import { disableTwoFactor } from '../auth/twoFactor.ts';
 import { config } from '../config.ts';
 import { seatsUsed } from './limits.ts';
 import { scoped } from './scoped.ts';
+import { deleteAccount } from './accounts.ts';
 import { seedWorkspace } from './workspaces.ts';
 
 /**
@@ -317,4 +318,14 @@ export async function resetTwoFactor(email: string) {
   await disableTwoFactor(u.id);
   await deleteUserSessions(u.id);
   return { email: u.email, twoFactor: false, signedOut: true };
+}
+
+/** `user:delete`: a data-deletion request handled by the operator. */
+export async function deleteUserByEmail(email: string) {
+  const u = await userByEmail(email);
+  try {
+    return { deleted: email, ...(await deleteAccount(u.id)) };
+  } catch (err) {
+    throw new AdminError((err as Error).message);
+  }
 }

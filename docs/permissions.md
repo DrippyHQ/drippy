@@ -41,6 +41,7 @@ Safety rules:
 - A workspace always keeps at least one owner.
 - A role row that is not built in (the core never creates one) uses the permissions stored on it.
 - Anyone can leave a workspace (remove their own membership), except the last owner.
+- Deleting an account (Your account, or `drippy admin user:delete`) is refused while the person is the last owner of a workspace that others use. Workspaces nobody else is in are deleted with the account; tasks, comments and history in shared ones stay, without the name.
 
 ## Members and guests
 

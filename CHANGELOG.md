@@ -24,6 +24,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   guests' avatars. See [Design system](docs/design.md).
 
 ### Added
+- Delete your account under Your account (type your email, plus password and two-factor code), and
+  `drippy admin user:delete` for data-deletion requests. Workspaces only you were in go too; the last
+  owner of a shared workspace has to hand it over first. Leave a workspace from the workspace menu.
 - Profile photos: upload one under Your account (PNG, JPEG, WebP or GIF, up to 2 MB). It shows on
   task rows, cards, comments and the People page, only to people who share a workspace with you.
 - Follow a task: followers hear about its comments and status changes. The creator, assignees,
