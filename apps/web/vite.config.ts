@@ -7,6 +7,8 @@ export default defineConfig({
     port: 5173,
     proxy: {
       '/api': { target: 'http://localhost:3000', ws: true },
+      // OAuth discovery for AI assistants (MCP).
+      '/.well-known': 'http://localhost:3000',
     },
   },
 });

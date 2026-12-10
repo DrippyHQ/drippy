@@ -29,6 +29,7 @@ import { followerRoutes } from './routes/followers.ts';
 import { avatarRoutes } from './routes/avatars.ts';
 import { timeRoutes } from './routes/time.ts';
 import multipart from '@fastify/multipart';
+import { registerAssistants } from './mcp/routes.ts';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -134,6 +135,8 @@ export async function buildServer(opts: { logger?: boolean } = {}) {
     },
     { prefix: '/api' },
   );
+  // MCP server for AI assistants, its OAuth sign-in and /.well-known documents.
+  await registerAssistants(app);
 
   // In the container image the API also serves the built web app.
   if (config.webDist && existsSync(config.webDist)) {

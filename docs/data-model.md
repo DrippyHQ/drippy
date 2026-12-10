@@ -113,4 +113,6 @@ copy the workspace's folder (`<storage>/<workspace id>/`) alongside the export.
 | --- | --- |
 | `api_tokens` | Personal API tokens: owner, name, `prefix` (first characters, for telling them apart), SHA-256 of the token, `last_used_at`, optional `expires_at`. One workspace each |
 | `webhooks` | `url`, `events` (empty for all), sealed signing `secret`, `active`, `failures` (failed deliveries in a row; switches off at 20) |
+| `oauth_clients` | Global. AI assistants that registered for OAuth sign-in (RFC 7591): `name`, `redirect_uris`, `used_at`. Unused ones are removed after a week |
+| `oauth_codes` | Global. One-time sign-in codes (SHA-256 as `id`) for a user and workspace: `client_id`, `redirect_uri`, PKCE `code_challenge`, `expires_at` (5 minutes) |
 | `webhook_deliveries` | One event on its way to one webhook: `event`, `payload`, `state` (`pending`, `delivered`, `failed`), `attempts`, `next_attempt_at`, `last_status`, `last_error`. Kept 30 days |

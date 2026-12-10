@@ -20,6 +20,8 @@ import { SpaceOverviewPage } from './pages/SpaceOverviewPage.tsx';
 import { InboxPage } from './pages/InboxPage.tsx';
 import { IntegrationsPage } from './pages/IntegrationsPage.tsx';
 import { SearchPage } from './pages/SearchPage.tsx';
+import { AssistantsPage } from './pages/AssistantsPage.tsx';
+import { AuthorizePage } from './pages/AuthorizePage.tsx';
 import { AccountPage, ForgotPasswordPage, ResetPasswordPage, VerifyEmailPage } from './pages/AccountPages.tsx';
 
 const queryClient = new QueryClient({
@@ -49,6 +51,7 @@ const router = createBrowserRouter([
   { path: '/verify-email/:token', element: <VerifyEmailPage /> },
   { path: '/account', element: <AccountPage /> },
   { path: '/new', element: <NewWorkspacePage /> },
+  { path: '/oauth/authorize', element: <AuthorizePage /> },
   {
     path: '/w/:ws',
     element: <WorkspaceLayout />,
@@ -60,6 +63,7 @@ const router = createBrowserRouter([
       { path: 'settings/members', element: <MembersPage /> },
       { path: 'settings/roles', element: <RolesPage /> },
       { path: 'settings/integrations', element: <IntegrationsPage /> },
+      { path: 'settings/assistants', element: <AssistantsPage /> },
       { path: 'settings/spaces/:space', element: <SpaceSettingsPage /> },
       { path: 's/:space', element: <SpaceOverviewPage /> },
     ],

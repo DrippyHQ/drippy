@@ -1,7 +1,8 @@
 # Drippy
 
 Open-source work management for agencies. Spaces, Folders, Lists and tasks; your own statuses and
-custom fields; List, Board and Calendar views; built-in roles; and client guests who see only what you share.
+custom fields; List, Board and Calendar views; built-in roles; client guests who see only what you share;
+and an MCP server so Claude and other AI assistants can work with your tasks.
 Every feature is in this repository. Licensed AGPL-3.0.
 
 ## Run it
@@ -27,6 +28,7 @@ Before you put it on a server, read [Self-hosting](docs/self-hosting.md).
 - [Data model](docs/data-model.md): every table, and how settings are inherited
 - [Permissions and guests](docs/permissions.md): roles, permissions, client guests
 - [API reference](docs/api.md): every route and live updates
+- [AI assistants (MCP)](docs/assistants.md): connect Claude and other assistants
 - [Editions](docs/editions.md): what is always free, and what Drippy Cloud adds
 - [Changelog](CHANGELOG.md)
 

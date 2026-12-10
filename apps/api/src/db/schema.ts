@@ -622,6 +622,38 @@ export const webhookDeliveries = pgTable(
   ],
 );
 
+/**
+ * Apps that registered themselves to sign people in to the MCP server, such
+ * as Claude (OAuth dynamic client registration, RFC 7591). Public clients:
+ * no secret, PKCE on every sign-in. Not workspace data: one app can be
+ * connected to many workspaces.
+ */
+export const oauthClients = pgTable('oauth_clients', {
+  id: pk(),
+  name: text('name').notNull(),
+  redirectUris: jsonb('redirect_uris').$type<string[]>().notNull(),
+  createdAt: createdAt(),
+  /** Set when someone first signs in through it; unused clients are swept after a week. */
+  usedAt: timestamp('used_at', { withTimezone: true }),
+});
+
+/** One-time sign-in codes, exchanged at /api/oauth/token for an API token. Only the sha256 is stored. */
+export const oauthCodes = pgTable('oauth_codes', {
+  id: text('id').primaryKey(),
+  clientId: uuid('client_id')
+    .notNull()
+    .references(() => oauthClients.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  workspaceId: uuid('workspace_id')
+    .notNull()
+    .references(() => workspaces.id, { onDelete: 'cascade' }),
+  redirectUri: text('redirect_uri').notNull(),
+  codeChallenge: text('code_challenge').notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+});
+
 /** Every table that holds one workspace's data. Used by the isolation tests. */
 export const TENANT_TABLES = {
   roles,

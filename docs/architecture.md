@@ -19,6 +19,7 @@ apps/api           Fastify server, background worker and migrations
   src/auth/          sessions, single-use tokens, two-factor (TOTP) and secret sealing
   src/lib/           errors, live updates, email
   src/data/          the data layer: scoped(), access checks, metadata, invites
+  src/mcp/           the MCP server for AI assistants and its OAuth sign-in
   src/db/schema.ts   every table (Drizzle)
   drizzle/           generated SQL migrations
   test/              integration tests against a real Postgres
@@ -126,6 +127,16 @@ URLs. Deleting an `attachments` row, directly or by cascade, fires a trigger tha
   HMAC-SHA256, and reschedules failures with backoff. No extra queue service is needed.
 - With `WEBHOOK_ALLOW_PRIVATE=false`, webhook URLs that resolve to private or local addresses are
   refused when saved and again before each delivery.
+
+## AI assistants (MCP)
+
+`src/mcp/` serves an MCP server at `POST /api/mcp` with the official TypeScript SDK, stateless (a fresh
+server per request, nothing kept between requests). It accepts only API tokens. Each tool calls the
+REST routes in-process with `app.inject()` and the caller's own token, so permissions, guest shares,
+read-only workspaces, notifications, webhooks and the activity log behave exactly as in the app; the
+MCP code reads no workspace data itself. Drippy is also the OAuth authorization server for it (`src/mcp/oauth.ts`):
+assistants register themselves, the person allows one workspace on `/oauth/authorize`, and the code
+is exchanged for an ordinary API token. See [AI assistants](assistants.md).
 
 ## Notifications and search
 
