@@ -105,6 +105,37 @@ describe('notifications', () => {
   });
 });
 
+describe('following tasks', () => {
+  it('creator, assignees and commenters follow; followers hear about comments and moves', async () => {
+    const { task } = await owner.post(`${A.w}/tasks`, { listId: A.list.id, title: 'Followed', assigneeIds: [member.userId] });
+    let f = await owner.get(`${A.w}/tasks/${task.id}/followers`);
+    expect(f.following).toBe(true);
+    expect(f.followers.map((x: any) => x.userId).sort()).toEqual([owner.userId, member.userId].sort());
+
+    // The guest can see this List, follows, and hears about the status change.
+    expect((await guest.put(`${A.w}/tasks/${task.id}/follow`, { following: true })).following).toBe(true);
+    await guest.post(`${A.w}/notifications/read`, {});
+    const meta = await owner.get(`${A.w}/lists/${A.list.id}/meta`);
+    await owner.patch(`${A.w}/tasks/${task.id}`, { statusId: meta.statuses[1].id });
+    expect((await inbox(guest)).notifications[0]).toMatchObject({ kind: 'status_changed', taskId: task.id });
+
+    // The member unfollows: no more comment notifications, even after being assigned again.
+    await member.put(`${A.w}/tasks/${task.id}/follow`, { following: false });
+    await member.post(`${A.w}/notifications/read`, {});
+    await owner.patch(`${A.w}/tasks/${task.id}`, { assigneeIds: [] });
+    await owner.patch(`${A.w}/tasks/${task.id}`, { assigneeIds: [member.userId] });
+    await member.post(`${A.w}/notifications/read`, {});
+    await owner.post(`${A.w}/tasks/${task.id}/comments`, { body: 'Any news?' });
+    expect((await inbox(member)).unread).toBe(0);
+    f = await member.get(`${A.w}/tasks/${task.id}/followers`);
+    expect(f.following).toBe(false);
+  });
+
+  it('a guest cannot follow a task outside their shared Lists', async () => {
+    expect((await guest.req('PUT', `${A.w}/tasks/${A.hiddenTask.id}/follow`, { following: true })).statusCode).toBe(404);
+  });
+});
+
 describe('email choices and the daily digest', () => {
   it('emails only the kinds a person chose', async () => {
     const before = outbox.length;

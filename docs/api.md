@@ -117,6 +117,8 @@ Drip keys: `priority`, `due_dates`, `subtasks`, `custom_fields`, `multi_list`, `
 | DELETE | `/w/:ws/tasks/:id/lists/:listId` | — | Edit access to that List |
 | POST | `/w/:ws/tasks/:id/dependencies` | `{ dependsOnId }` | Edit access to the task, and the other task visible. The task now waits on `dependsOnId`. Refuses itself and loops (`400`). Returns `{ blockedBy, blocking }` |
 | DELETE | `/w/:ws/tasks/:id/dependencies/:dependsOnId` | — | Edit access to the task. Returns `{ blockedBy, blocking }` |
+| GET | `/w/:ws/tasks/:id/followers` | — | Anyone who can see the task. `{ followers: [{ userId, name }], following }` |
+| PUT | `/w/:ws/tasks/:id/follow` | `{ following }` | Anyone who can see the task, client guests included. Followers get the task's comment and status-change notifications. The creator, assignees, people mentioned and commenters follow automatically; an unfollow sticks even if they are assigned again |
 
 ## Time tracking
 

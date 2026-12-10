@@ -92,6 +92,13 @@
       "when": 1796908497343,
       "tag": "0012_email_prefs",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796908652776,
+      "tag": "0013_task_followers",
+      "breakpoints": true
     }
   ]
 }

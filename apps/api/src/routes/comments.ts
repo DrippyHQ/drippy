@@ -9,6 +9,7 @@ import { forbidden, notFound } from '../lib/errors.ts';
 import { record } from '../data/activity.ts';
 import { loadTask } from './tasks.ts';
 import { mentionedUserIds, notify } from '../data/notifications.ts';
+import { addFollowers, followerIds } from '../data/followers.ts';
 
 const idParam = z.object({ id: z.uuid() });
 
@@ -29,10 +30,13 @@ export function commentRoutes(app: FastifyInstance) {
     const { body } = parse(createCommentSchema, req.body);
     const comment = await a.ws.insert(comments, { taskId: task.id, authorId: a.userId, body });
     await record(a, { objectType: 'task', objectId: task.id, action: 'commented', change: { commentId: comment.id } }, 'comment');
-    // Mentioned people first; then the task's assignees and creator hear about the comment.
+    // Mentioned people first; then the task's followers hear about the comment. Commenting follows the task.
+    const mentioned = mentionedUserIds(body);
+    const followers = await followerIds(a.ws, task.id);
+    await addFollowers(a.ws, task.id, [a.userId, ...mentioned]);
     await notify(a, task, [
-      { kind: 'mentioned', userIds: mentionedUserIds(body), data: { commentId: comment.id } },
-      { kind: 'commented', userIds: [...task.assigneeIds, ...(task.createdBy ? [task.createdBy] : [])], data: { commentId: comment.id } },
+      { kind: 'mentioned', userIds: mentioned, data: { commentId: comment.id } },
+      { kind: 'commented', userIds: followers, data: { commentId: comment.id } },
     ]);
     return { comment };
   });

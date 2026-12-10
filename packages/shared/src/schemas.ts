@@ -129,6 +129,8 @@ export const updateTaskSchema = z.object({
 });
 export const taskListLinkSchema = z.object({ listId: id });
 
+export const followTaskSchema = z.object({ following: z.boolean() });
+
 export const createCommentSchema = z.object({ body: z.string().trim().min(1).max(20_000) });
 export const updateCommentSchema = createCommentSchema;
 

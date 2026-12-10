@@ -393,6 +393,28 @@ export const taskLists = pgTable(
   ],
 );
 
+/**
+ * Who follows a task: they hear about its comments and status changes. The creator and
+ * assignees follow automatically, and so does anyone who comments. `following = false`
+ * remembers that someone unfollowed, so being assigned again doesn't bring them back.
+ */
+export const taskFollowers = pgTable(
+  'task_followers',
+  {
+    workspaceId: workspaceRef(),
+    taskId: uuid('task_id').notNull(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    following: boolean('following').notNull().default(true),
+  },
+  (t) => [
+    primaryKey({ columns: [t.taskId, t.userId] }),
+    index('task_followers_user_idx').on(t.workspaceId, t.userId),
+    wsFk('task_followers_task_fk', [t.workspaceId, t.taskId], [tasks.workspaceId, tasks.id]).onDelete('cascade'),
+  ],
+);
+
 /** "task_id is blocked by depends_on_id": the blocker should be finished first. */
 export const taskDependencies = pgTable(
   'task_dependencies',
@@ -614,6 +636,7 @@ export const TENANT_TABLES = {
   tasks,
   taskLists,
   taskDependencies,
+  taskFollowers,
   timeEntries,
   comments,
   activity,

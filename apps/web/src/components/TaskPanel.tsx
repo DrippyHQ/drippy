@@ -1,5 +1,6 @@
 import { Dependencies } from './Dependencies.tsx';
 import { TimeTracking } from './TimeTracking.tsx';
+import { FollowButton } from './FollowButton.tsx';
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { del, patch, post, type Attachment, type ListMeta } from '../lib/api.ts';
@@ -83,6 +84,7 @@ export function TaskPanel({
           {m.space.name} / {m.list.name}
         </span>
         <span className="grow" />
+        <FollowButton ws={ws} taskId={task.id} />
         {rights.del && (
           <button
             className="btn small ghost danger"
