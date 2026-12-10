@@ -4,6 +4,7 @@ import type { ListMeta, Task } from '../lib/api.ts';
 import { useTaskRights } from '../lib/queries.ts';
 import { useCreateTask, useUpdateTask } from '../lib/taskMutations.ts';
 import { InlineInput } from './InlineInput.tsx';
+import { NARROW, useMedia } from '../lib/useMedia.ts';
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
@@ -28,6 +29,8 @@ export function CalendarView({ ws, listId, meta, tasks }: { ws: string; listId: 
   const create = useCreateTask(ws, listId);
   const [adding, setAdding] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
+  // A seven-column grid does not fit a phone: show the month as an agenda instead.
+  const narrow = useMedia(NARROW);
 
   const today = iso(new Date());
   const [y, m] = (params.get('month') ?? today.slice(0, 7)).split('-').map(Number) as [number, number];
@@ -85,6 +88,38 @@ export function CalendarView({ ws, listId, meta, tasks }: { ws: string; listId: 
         <h2>{monthName}</h2>
       </div>
       <div className="cal-body">
+        {narrow ? (
+          <div className="cal-agenda">
+            {days
+              .filter((d) => d.getMonth() === m - 1 && (byDay.has(iso(d)) || iso(d) === today || adding === iso(d)))
+              .map((d) => {
+                const key = iso(d);
+                return (
+                  <section key={key} className={`cal-agenda-day${key === today ? ' today' : ''}`}>
+                    <div className="cal-date">
+                      <span>{d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}</span>
+                      {rights.create && (
+                        <button className="icon-btn" title="Add a task on this day" onClick={() => setAdding(key)}>
+                          +
+                        </button>
+                      )}
+                    </div>
+                    {byDay.get(key)?.map(chip)}
+                    {adding === key && (
+                      <InlineInput
+                        placeholder="Task name"
+                        onDone={(title) => {
+                          setAdding(null);
+                          if (title) create.mutate({ title, dueDate: key });
+                        }}
+                      />
+                    )}
+                  </section>
+                );
+              })}
+            {!days.some((d) => d.getMonth() === m - 1 && byDay.has(iso(d))) && <p className="muted small">Nothing due this month.</p>}
+          </div>
+        ) : (
         <div className="cal-grid">
           {WEEKDAYS.map((d) => (
             <div key={d} className="cal-weekday">
@@ -124,6 +159,7 @@ export function CalendarView({ ws, listId, meta, tasks }: { ws: string; listId: 
             );
           })}
         </div>
+        )}
         <aside
           className={`cal-tray${over === 'none' ? ' over' : ''}`}
           onDragOver={(e) => rights.edit && (e.preventDefault(), setOver('none'))}
@@ -131,7 +167,7 @@ export function CalendarView({ ws, listId, meta, tasks }: { ws: string; listId: 
           onDrop={(e) => drop(e, null)}
         >
           <h3>No due date ({unscheduled.length})</h3>
-          {rights.edit && <p className="muted small">Drag onto a day to schedule.</p>}
+          {rights.edit && !narrow && <p className="muted small">Drag onto a day to schedule.</p>}
           {unscheduled.map(chip)}
         </aside>
       </div>
