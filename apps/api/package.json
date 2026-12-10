@@ -14,8 +14,11 @@
     "db:migrate": "tsx --env-file-if-exists=../../.env src/main.ts migrate"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1187.0",
+    "@aws-sdk/lib-storage": "^3.1187.0",
     "@drippy/shared": "workspace:*",
     "@fastify/cookie": "^11.1.5",
+    "@fastify/multipart": "^10.1.9",
     "@fastify/rate-limit": "^11.3.0",
     "@fastify/static": "^11.0.0",
     "@fastify/websocket": "^11.3.8",

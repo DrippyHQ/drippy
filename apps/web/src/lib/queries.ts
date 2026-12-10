@@ -14,6 +14,7 @@ import {
   type Session,
   type Notification,
   type Comment,
+  type Attachment,
   type Activity,
 } from './api.ts';
 
@@ -71,7 +72,9 @@ export const useTask = (ws: string, id: string) =>
   useQuery({
     queryKey: keys.task(ws, id),
     queryFn: () =>
-      get<{ task: Task; subtasks: Task[]; comments: Comment[]; activity: Activity[]; alsoInListIds: string[] }>(`/w/${ws}/tasks/${id}`),
+      get<{ task: Task; subtasks: Task[]; comments: Comment[]; activity: Activity[]; alsoInListIds: string[]; attachments: Attachment[] }>(
+        `/w/${ws}/tasks/${id}`,
+      ),
   });
 
 export const useNotifications = (ws: string) =>

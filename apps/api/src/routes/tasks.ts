@@ -10,7 +10,7 @@ import {
   type Permission,
 } from '@drippy/shared';
 import { access, parse } from '../server.ts';
-import { activity, comments, lists, members, taskLists, tasks } from '../db/schema.ts';
+import { activity, attachments, comments, lists, members, taskLists, tasks } from '../db/schema.ts';
 import { between, atEnd } from '../lib/position.ts';
 import { badRequest, forbidden, notFound } from '../lib/errors.ts';
 import { listMeta, remapTaskStatuses } from '../data/meta.ts';
@@ -26,7 +26,7 @@ type TaskRow = typeof tasks.$inferSelect;
  * Members need the permission; guests need an editable share on the List
  * (their role decides nothing else about tasks).
  */
-function requireTaskWrite(a: Access, listId: string, perm: Permission) {
+export function requireTaskWrite(a: Access, listId: string, perm: Permission) {
   if (a.isGuest) {
     if (perm === 'tasks.delete') throw forbidden();
     a.requireList(listId, 'edit');
@@ -121,7 +121,7 @@ export function taskRoutes(app: FastifyInstance) {
     const a = await access(req);
     const { id } = parse(idParam, req.params);
     const task = await loadTask(a, id);
-    const [subtasks, commentRows, history, links] = await Promise.all([
+    const [subtasks, commentRows, history, links, files] = await Promise.all([
       a.ws.select(tasks, { where: eq(tasks.parentTaskId, id), orderBy: [tasks.position] }),
       a.ws.select(comments, { where: eq(comments.taskId, id), orderBy: [comments.createdAt] }),
       a.ws.select(activity, {
@@ -130,6 +130,7 @@ export function taskRoutes(app: FastifyInstance) {
         limit: 50,
       }),
       a.ws.select(taskLists, { where: eq(taskLists.taskId, id) }),
+      a.ws.select(attachments, { where: eq(attachments.taskId, id), orderBy: [attachments.createdAt] }),
     ]);
     return {
       task,
@@ -137,6 +138,7 @@ export function taskRoutes(app: FastifyInstance) {
       comments: commentRows,
       activity: history,
       alsoInListIds: links.map((l) => l.listId).filter((l) => a.canSeeList(l)),
+      attachments: files.map(({ storageKey: _k, ...f }) => f),
     };
   });
 

@@ -81,7 +81,8 @@ export async function seedWorkspace(owner: Client, name = 'Agency') {
   const role = roles.find((r: any) => r.systemKey === 'member');
   const { invite } = await owner.post(`${w}/invites`, { email: 'someone@example.com', roleId: role.id });
   const { members } = await owner.get(`${w}/members`);
-  return { workspace, w, space, folder, list, otherList, field, task, subtask, hiddenTask, comment, view: views[0], role, invite, member: members[0] };
+  const attachment = await upload(owner, `${w}/tasks/${task.id}/attachments`, 'brief.txt', 'text/plain', 'Launch brief');
+  return { workspace, w, space, folder, list, otherList, field, task, subtask, hiddenTask, comment, view: views[0], role, invite, member: members[0], attachment };
 }
 
 export async function roleId(owner: Client, w: string, systemKey: string) {
@@ -95,4 +96,27 @@ export async function join(owner: Client, w: string, user: Client, roleKey: stri
   const { link } = await owner.post(`${w}/invites`, { email: user.email, roleId: rid, shares });
   const token = link.split('/invite/')[1];
   await user.post(`/api/invites/${token}/accept`);
+}
+
+/** Uploads one file as multipart/form-data; returns the attachment. */
+export async function upload(c: Client, url: string, name: string, type: string, content: string | Buffer) {
+  const res = await uploadRaw(c, url, name, type, content);
+  if (res.statusCode !== 200) throw new Error(`upload failed: ${res.statusCode} ${res.body}`);
+  return res.json().attachment;
+}
+
+export async function uploadRaw(c: Client, url: string, name: string, type: string, content: string | Buffer) {
+  const a = await getApp();
+  const boundary = '----drippy' + randomUUID();
+  const body = Buffer.concat([
+    Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${name}"\r\nContent-Type: ${type}\r\n\r\n`),
+    Buffer.isBuffer(content) ? content : Buffer.from(content),
+    Buffer.from(`\r\n--${boundary}--\r\n`),
+  ]);
+  return a.inject({
+    method: 'POST',
+    url,
+    headers: { cookie: c.cookie, 'content-type': `multipart/form-data; boundary=${boundary}` },
+    payload: body,
+  });
 }

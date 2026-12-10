@@ -58,6 +58,9 @@ Compose reads these from `.env`:
 | `MAIL_FROM` | `Drippy <drippy@localhost>` | Sender of every email |
 | `REQUIRE_EMAIL_VERIFICATION` | `true` when `SMTP_URL` is set, else `false` | New accounts must confirm their email before creating a workspace |
 | `DRIPPY_SECRET_KEY` | empty | Encrypts two-factor secrets in the database. **Set it** (32+ random characters) |
+| `MAX_UPLOAD_MB` | `25` | Largest attachment, in MB |
+| `S3_BUCKET` | empty | Store attachments in this S3-compatible bucket instead of the `files` volume (see [Files](#files)) |
+| `S3_REGION`, `S3_ENDPOINT`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_FORCE_PATH_STYLE` | | The bucket's region, endpoint (leave empty for AWS), keys, and path-style URLs (MinIO needs `true`) |
 
 The container itself understands:
 
@@ -69,6 +72,7 @@ The container itself understands:
 | `MIGRATE` | on | Set `false` to stop `api` and `worker` from migrating on start; then run the `migrate` role yourself |
 | `DB_POOL_SIZE` | `10` | Database connections per process |
 | `WEB_DIST` | `/app/web` | Built web app to serve |
+| `STORAGE_DIR` | `/data/files` in the image | Folder for attachments when `S3_BUCKET` is empty |
 
 ## Email
 
@@ -94,6 +98,17 @@ then:
 ```bash
 docker compose run --rm api admin user:2fa-reset --email someone@example.com
 ```
+
+## Files
+
+Attachments go to the `files` Docker volume by default, which is all a single server needs. To keep
+them in object storage instead (Amazon S3, Cloudflare R2, Backblaze B2, MinIO, DigitalOcean
+Spaces…), create a private bucket and set `S3_BUCKET`, `S3_REGION`, the keys, and for anything but
+AWS, `S3_ENDPOINT`. Files are never public: every download goes through the API, which checks that
+the person can see the task.
+
+Files are stored as `<workspace id>/<attachment id>`. When an attachment, task, List, Space or
+workspace is deleted, the worker deletes its files within ten minutes.
 
 ## Upgrade
 
@@ -123,6 +138,12 @@ Restore into an empty database:
 docker compose exec -T db pg_restore -U drippy -d drippy --clean --if-exists < drippy-2026-12-09.dump
 ```
 
+Back up the attachments too (skip this if they are in S3, which keeps its own copies):
+
+```bash
+docker run --rm -v drippy_files:/files -v "$PWD":/backup alpine tar czf /backup/files-$(date +%F).tgz -C /files .
+```
+
 Run backups nightly (cron) and keep copies off the server. Test a restore now and then.
 
 ## Scale
@@ -138,7 +159,8 @@ docker compose logs -f api worker
 
 `GET /api/health` answers `{ "ok": true }`; Compose's health check uses it.
 
-## Not in v1 yet
+## What a self-hosted Drippy does not include
 
-- File attachments, and so no object storage in the Compose file.
-- The Drippy Console (browser-based install and upgrades) described in the founding plan.
+The Drippy Console (browser-based fleet installs, upgrades and backups) runs Drippy Cloud and is not
+part of the public core. A single server upgrades with `git pull` and `docker compose up -d --build`
+and backs up as described above, which is all one team needs.

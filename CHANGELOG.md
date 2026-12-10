@@ -21,6 +21,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - @mentions in comments, with a picker after typing `@`.
 - Search across task titles, descriptions and List names, from the sidebar. Guests only find what is
   shared with them.
+- Attachments on tasks: upload by button or drag and drop, image thumbnails, up to `MAX_UPLOAD_MB` (25 MB by
+  default). Stored in the new `files` volume, or an S3-compatible bucket (`S3_*`). Files of deleted
+  attachments, tasks, Lists and workspaces are removed by the worker.
 - Admin commands `user:reset-link`, `user:verify-email` and `user:2fa-reset`.
 - CI on GitHub Actions: type check, tests against Postgres 18, and the web build.
 - Documentation in `docs/`: self-hosting, development, architecture, data model, permissions and

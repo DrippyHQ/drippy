@@ -68,6 +68,8 @@ function attacks(w: string) {
     ['PUT', `${w}/members/${A.member.id}/shares`, { shares: [] }],
     ['POST', `${w}/invites`, { email: 'x@example.com', roleId: A.role.id }],
     ['DELETE', `${w}/invites/${A.invite.id}`],
+    ['GET', `${w}/attachments/${A.attachment.id}`],
+    ['DELETE', `${w}/attachments/${A.attachment.id}`],
     ['GET', `${w}/notifications`],
     ['POST', `${w}/notifications/read`, {}],
     ['GET', `${w}/search?q=launch`],
@@ -151,7 +153,7 @@ describe('isolation guard rails in the database', () => {
 
 describe('isolation guard rails in the code', () => {
   it('gives every tenant table a workspace_id column, and lists every table', () => {
-    const GLOBAL = new Set(['users', 'sessions', 'auth_tokens', 'workspaces']);
+    const GLOBAL = new Set(['users', 'sessions', 'auth_tokens', 'workspaces', 'storage_garbage']);
     const tenant = new Set(Object.values(schema.TENANT_TABLES).map((t) => getTableConfig(t).name));
     for (const value of Object.values(schema)) {
       if (!value || typeof value !== 'object' || !('getSQL' in value)) continue;

@@ -126,6 +126,15 @@ export interface Task {
   linked?: boolean;
   commentCount?: number;
 }
+export interface Attachment {
+  id: string;
+  taskId: string;
+  uploadedBy: string | null;
+  name: string;
+  contentType: string;
+  size: number;
+  createdAt: string;
+}
 export interface Comment {
   id: string;
   taskId: string;

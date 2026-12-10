@@ -29,6 +29,21 @@ export const config = {
     smtpUrl,
     from: env('MAIL_FROM', 'Drippy <drippy@localhost>'),
   },
+  storage: {
+    /** Where attachments live: a folder (default) or an S3-compatible bucket when S3_BUCKET is set. */
+    dir: env('STORAGE_DIR', './data/files'),
+    s3: {
+      bucket: process.env.S3_BUCKET || '',
+      region: env('S3_REGION', 'us-east-1'),
+      /** For S3-compatible services (R2, MinIO, Spaces…); empty for AWS. */
+      endpoint: process.env.S3_ENDPOINT || '',
+      accessKeyId: process.env.S3_ACCESS_KEY_ID || '',
+      secretAccessKey: process.env.S3_SECRET_ACCESS_KEY || '',
+      /** MinIO and some others need path-style URLs. */
+      forcePathStyle: env('S3_FORCE_PATH_STYLE', 'false') === 'true',
+    },
+    maxUploadMb: Number(env('MAX_UPLOAD_MB', '25')),
+  },
   /**
    * New accounts must confirm their email before they create a workspace or
    * accept an invite. On by default when email can be sent.

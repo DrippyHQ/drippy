@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { del, patch, post, type ListMeta } from '../lib/api.ts';
-import { keys, useListMeta, useMembers, useSession, useTask, useTaskRights, useTree } from '../lib/queries.ts';
+import { del, patch, post, type Attachment, type ListMeta } from '../lib/api.ts';
+import { keys, useListMeta, useMembers, useSession, useTask, useTaskRights, useTree, useWorkspace } from '../lib/queries.ts';
 import { MentionText, MentionTextarea } from './Mentions.tsx';
 import { useCreateTask, useDeleteTask, useUpdateTask, type TaskPatch } from '../lib/taskMutations.ts';
 import { DueDate, FieldValue, PeoplePicker, PriorityPicker, StatusPill, hue } from './TaskBits.tsx';
@@ -28,6 +28,7 @@ export function TaskPanel({
   const session = useSession();
   const tree = useTree(ws);
   const rights = useTaskRights(homeListId);
+  const me = useWorkspace(ws).data?.me;
   const update = useUpdateTask(ws, homeListId);
   const remove = useDeleteTask(ws, homeListId);
   const createSub = useCreateTask(ws, homeListId);
@@ -193,6 +194,16 @@ export function TaskPanel({
         </section>
       )}
 
+      <Attachments
+        ws={ws}
+        taskId={task.id}
+        files={data.attachments}
+        canUpload={canEdit}
+        myId={session.data?.user.id}
+        canDeleteAny={canEdit && !me?.isGuest}
+        onChange={refresh}
+      />
+
       <section className="panel-section">
         <h3>Comments</h3>
         {comments.length === 0 && <p className="muted small">No comments yet.</p>}
@@ -255,6 +266,8 @@ export function TaskPanel({
 
 function describe(action: string, change: Record<string, unknown>) {
   if (action === 'updated') return `changed ${Object.keys(change).join(', ')}`;
+  if (action === 'attached') return `attached ${String(change.name ?? 'a file')}`;
+  if (action === 'detached') return `removed ${String(change.name ?? 'a file')}`;
   return action.replace(/_/g, ' ');
 }
 
@@ -304,5 +317,113 @@ function DescriptionEditor({ value, onSave, disabled }: { value: string; onSave:
       onChange={(e) => setV(e.target.value)}
       onBlur={() => v !== value && onSave(v)}
     />
+  );
+}
+
+const formatSize = (n: number) =>
+  n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${Math.round(n / 1024)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`;
+
+/** Files on the task. Images show a thumbnail; everything opens or downloads from the API. */
+function Attachments({
+  ws,
+  taskId,
+  files,
+  canUpload,
+  canDeleteAny,
+  myId,
+  onChange,
+}: {
+  ws: string;
+  taskId: string;
+  files: Attachment[];
+  canUpload: boolean;
+  canDeleteAny: boolean;
+  myId: string | undefined;
+  onChange: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  if (!files.length && !canUpload) return null;
+
+  async function uploadFiles(list: FileList | null) {
+    if (!list?.length) return;
+    setBusy(true);
+    setError('');
+    try {
+      for (const f of Array.from(list)) {
+        const body = new FormData();
+        body.append('file', f);
+        const res = await fetch(`/api/w/${ws}/tasks/${taskId}/attachments`, { method: 'POST', body, credentials: 'same-origin' });
+        if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? `Upload failed (${res.status})`);
+      }
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+      onChange();
+    }
+  }
+
+  return (
+    <section
+      className="panel-section"
+      onDragOver={(e) => canUpload && e.preventDefault()}
+      onDrop={(e) => {
+        if (!canUpload) return;
+        e.preventDefault();
+        void uploadFiles(e.dataTransfer.files);
+      }}
+    >
+      <h3>Files</h3>
+      <div className="files">
+        {files.map((f) => {
+          const url = `/api/w/${ws}/attachments/${f.id}`;
+          return (
+            <div key={f.id} className="file">
+              <a href={url} target="_blank" rel="noreferrer" className="file-thumb">
+                {f.contentType.startsWith('image/') && f.contentType !== 'image/svg+xml' ? (
+                  <img src={url} alt="" loading="lazy" />
+                ) : (
+                  <span>{f.name.split('.').pop()?.slice(0, 4).toUpperCase() || 'FILE'}</span>
+                )}
+              </a>
+              <div className="grow">
+                <a href={`${url}?download=1`} className="ellipsis file-name" title={f.name}>
+                  {f.name}
+                </a>
+                <div className="muted small">
+                  {formatSize(f.size)}
+                  {(canDeleteAny || (canUpload && f.uploadedBy === myId)) && (
+                    <>
+                      {' · '}
+                      <button
+                        className="link small"
+                        onClick={() => confirm(`Remove ${f.name}?`) && del(`/w/${ws}/attachments/${f.id}`).then(onChange)}
+                      >
+                        Remove
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      {canUpload && (
+        <label className="btn small ghost">
+          {busy ? 'Uploading…' : '+ Attach files'}
+          <input
+            type="file"
+            multiple
+            hidden
+            disabled={busy}
+            onChange={(e) => (void uploadFiles(e.target.files), (e.target.value = ''))}
+          />
+        </label>
+      )}
+      {canUpload && <span className="muted small"> or drop files here</span>}
+      {error && <p className="error">{error}</p>}
+    </section>
   );
 }
