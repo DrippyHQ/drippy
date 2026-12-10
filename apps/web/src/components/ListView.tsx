@@ -177,6 +177,11 @@ function Row({
         {task.parentTaskId && <span className="sub-mark">↳</span>}
         <span className="ellipsis title">{task.title}</span>
         {task.linked && <span className="badge" title="Lives in another List">linked</span>}
+        {!!task.openBlockers && (
+          <span className="badge dep-badge" title={`Waiting on ${task.openBlockers} unfinished task${task.openBlockers === 1 ? '' : 's'}`}>
+            ⧗ {task.openBlockers}
+          </span>
+        )}
         {task.recurrence && (
           <span className="badge" title={describeRecurrence(task.recurrence)}>
             ↻

@@ -82,6 +82,8 @@ function attacks(w: string) {
     ['GET', `${w}/lists/${A.list.id}/export.csv`],
     ['POST', `${w}/lists/${A.list.id}/import`, { format: 'csv', content: 'Title\nSneaky' }],
     ['GET', `${w}/export`],
+    ['POST', `${w}/tasks/${A.task.id}/dependencies`, { dependsOnId: A.hiddenTask.id }],
+    ['DELETE', `${w}/tasks/${A.task.id}/dependencies/${A.hiddenTask.id}`],
   ] as [string, string, unknown?][];
 }
 

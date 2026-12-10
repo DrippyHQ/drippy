@@ -108,13 +108,15 @@ Drip keys: `priority`, `due_dates`, `subtasks`, `custom_fields`, `multi_list`, `
 
 | Method | Path | Body | Permission |
 | --- | --- | --- | --- |
-| GET | `/w/:ws/lists/:id/tasks` | — | Can see the List. All tasks and subtasks whose home is this List, plus tasks linked into it (`linked: true`), each with `commentCount` |
-| GET | `/w/:ws/tasks/:id` | — | Can see the task's home List or a List it is linked to. `{ task, subtasks, comments, activity, alsoInListIds }` |
+| GET | `/w/:ws/lists/:id/tasks` | — | Can see the List. All tasks and subtasks whose home is this List, plus tasks linked into it (`linked: true`), each with `commentCount` and `openBlockers` (unfinished tasks it waits on) |
+| GET | `/w/:ws/tasks/:id` | — | Can see the task's home List or a List it is linked to. `{ task, subtasks, comments, activity, alsoInListIds, attachments, blockedBy, blocking }` (`blockedBy`/`blocking`: `[{ id, title, listId, statusId, dueDate, done }]`, only tasks the caller can see) |
 | POST | `/w/:ws/tasks` | `{ listId, title, parentTaskId?, description?, statusId?, priority?, dueDate?, assigneeIds?, customValues?, recurrence?, afterId?, beforeId? }` | `tasks.create`, or a guest with edit access to the List |
 | PATCH | `/w/:ws/tasks/:id` | Any of the create fields, plus `listId` to move it | `tasks.edit`, or a guest with edit access. Returns `{ task }`, plus `nextTask` when finishing a repeating task created the next one |
 | DELETE | `/w/:ws/tasks/:id` | — | `tasks.delete` (never guests). Deletes its subtasks |
 | POST | `/w/:ws/tasks/:id/lists` | `{ listId }` | Edit access to both Lists, and `multi_list` on for the target Space |
 | DELETE | `/w/:ws/tasks/:id/lists/:listId` | — | Edit access to that List |
+| POST | `/w/:ws/tasks/:id/dependencies` | `{ dependsOnId }` | Edit access to the task, and the other task visible. The task now waits on `dependsOnId`. Refuses itself and loops (`400`). Returns `{ blockedBy, blocking }` |
+| DELETE | `/w/:ws/tasks/:id/dependencies/:dependsOnId` | — | Edit access to the task. Returns `{ blockedBy, blocking }` |
 
 Rules:
 

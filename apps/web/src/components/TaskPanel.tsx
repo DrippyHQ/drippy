@@ -1,3 +1,4 @@
+import { Dependencies } from './Dependencies.tsx';
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { del, patch, post, type Attachment, type ListMeta } from '../lib/api.ts';
@@ -99,7 +100,17 @@ export function TaskPanel({
       <dl className="props">
         <dt>Status</dt>
         <dd>
-          <StatusPill status={m.statuses.find((s) => s.id === task.statusId)} statuses={m.statuses} disabled={!canEdit} onChange={(statusId) => change({ statusId })} />
+          <StatusPill
+            status={m.statuses.find((s) => s.id === task.statusId)}
+            statuses={m.statuses}
+            disabled={!canEdit}
+            onChange={(statusId) => {
+              const finishing = m.statuses.find((s) => s.id === statusId)?.category === 'done';
+              const waiting = data.blockedBy.filter((t) => !t.done).length;
+              if (finishing && waiting && !confirm(`This task is still waiting on ${waiting} unfinished task${waiting === 1 ? '' : 's'}. Finish it anyway?`)) return;
+              change({ statusId });
+            }}
+          />
         </dd>
         <dt>Assignees</dt>
         <dd>
@@ -201,6 +212,8 @@ export function TaskPanel({
             ))}
         </section>
       )}
+
+      <Dependencies ws={ws} taskId={task.id} blockedBy={data.blockedBy} blocking={data.blocking} canEdit={canEdit} onChange={refresh} />
 
       <Attachments
         ws={ws}

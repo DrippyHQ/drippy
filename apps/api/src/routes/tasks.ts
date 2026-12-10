@@ -17,6 +17,7 @@ import { badRequest, forbidden, notFound } from '../lib/errors.ts';
 import { listMeta, remapTaskStatuses } from '../data/meta.ts';
 import { record } from '../data/activity.ts';
 import { mentionedUserIds, notify } from '../data/notifications.ts';
+import { dependenciesOf, openBlockerCounts } from '../data/dependencies.ts';
 import type { Access } from '../data/access.ts';
 import type { Scoped } from '../data/scoped.ts';
 
@@ -158,10 +159,11 @@ export function taskRoutes(app: FastifyInstance) {
       : [];
     const commentCount = new Map<string, number>();
     for (const c of counts) commentCount.set(c.taskId, (commentCount.get(c.taskId) ?? 0) + 1);
+    const blockers = await openBlockerCounts(a, [...home, ...linked].map((t) => t.id));
     return {
       tasks: [
-        ...home.map((t) => ({ ...t, linked: false, commentCount: commentCount.get(t.id) ?? 0 })),
-        ...linked.map((t) => ({ ...t, position: linkPos.get(t.id) ?? t.position, linked: true, commentCount: 0 })),
+        ...home.map((t) => ({ ...t, linked: false, commentCount: commentCount.get(t.id) ?? 0, openBlockers: blockers.get(t.id) ?? 0 })),
+        ...linked.map((t) => ({ ...t, position: linkPos.get(t.id) ?? t.position, linked: true, commentCount: 0, openBlockers: blockers.get(t.id) ?? 0 })),
       ],
     };
   });
@@ -171,7 +173,7 @@ export function taskRoutes(app: FastifyInstance) {
     const a = await access(req);
     const { id } = parse(idParam, req.params);
     const task = await loadTask(a, id);
-    const [subtasks, commentRows, history, links, files] = await Promise.all([
+    const [subtasks, commentRows, history, links, files, deps] = await Promise.all([
       a.ws.select(tasks, { where: eq(tasks.parentTaskId, id), orderBy: [tasks.position] }),
       a.ws.select(comments, { where: eq(comments.taskId, id), orderBy: [comments.createdAt] }),
       a.ws.select(activity, {
@@ -181,6 +183,7 @@ export function taskRoutes(app: FastifyInstance) {
       }),
       a.ws.select(taskLists, { where: eq(taskLists.taskId, id) }),
       a.ws.select(attachments, { where: eq(attachments.taskId, id), orderBy: [attachments.createdAt] }),
+      dependenciesOf(a, id),
     ]);
     return {
       task,
@@ -189,6 +192,7 @@ export function taskRoutes(app: FastifyInstance) {
       activity: history,
       alsoInListIds: links.map((l) => l.listId).filter((l) => a.canSeeList(l)),
       attachments: files.map(({ storageKey: _k, ...f }) => f),
+      ...deps,
     };
   });
 

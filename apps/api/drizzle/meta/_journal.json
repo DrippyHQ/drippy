@@ -71,6 +71,13 @@
       "when": 1796894125209,
       "tag": "0009_recurring_tasks",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796894284259,
+      "tag": "0010_task_dependencies",
+      "breakpoints": true
     }
   ]
 }
