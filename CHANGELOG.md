@@ -6,6 +6,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Fixed
+- A monthly repeating task due on the 29th, 30th or 31st goes back to that day after a shorter month
+  (31 Jan, 28 Feb, 31 Mar) instead of staying on the 28th from then on; the same for yearly tasks on
+  29 February.
+- Finishing a repeating task twice at the same moment (a double click, or two people) creates one next
+  task, not two.
 - Menus (workspace switcher, Space options, assignee and label pickers) now close on a click outside
   them or on Escape, not only when the mouse leaves, so they work with touch and the keyboard.
 - Board columns share the width, so four status columns fit on a laptop screen instead of the last

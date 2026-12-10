@@ -9,6 +9,12 @@ export const recurrenceSchema = z.object({
   freq: z.enum(['daily', 'weekly', 'monthly', 'yearly']),
   interval: z.number().int().min(1).max(365).default(1),
   weekdays: z.array(z.number().int().min(0).max(6)).max(7).optional(),
+  /**
+   * Monthly and yearly: the day of the month the task is meant for. Kept on the
+   * rule so a task due on the 31st goes back to the 31st after a short month
+   * (31 Jan, 28 Feb, 31 Mar), instead of staying on the 28th from then on.
+   */
+  monthDay: z.number().int().min(1).max(31).optional(),
 });
 export type Recurrence = z.infer<typeof recurrenceSchema>;
 
@@ -43,10 +49,16 @@ export function nextOccurrence(from: string, rule: Recurrence): string {
       return fmt(addDays(startOfWeek, 7 * n + days[0]!));
     }
     case 'monthly':
-      return fmt(addMonths(d, n));
+      return fmt(addMonths(d, n, rule.monthDay));
     case 'yearly':
-      return fmt(addMonths(d, 12 * n));
+      return fmt(addMonths(d, 12 * n, rule.monthDay));
   }
+}
+
+/** The rule with its day of the month pinned to `due`, for monthly and yearly rules that have none yet. */
+export function anchorRecurrence(rule: Recurrence, due: string): Recurrence {
+  if ((rule.freq !== 'monthly' && rule.freq !== 'yearly') || rule.monthDay) return rule;
+  return { ...rule, monthDay: parse(due).getUTCDate() };
 }
 
 /**

@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import {
   createTaskSchema,
@@ -7,6 +7,7 @@ import {
   updateTaskSchema,
   validateFieldValue,
   nextDueDate,
+  anchorRecurrence,
   type FieldType,
   type Permission,
 } from '@drippy/shared';
@@ -99,11 +100,15 @@ async function positionFor(ws: Scoped, listId: string, afterId?: string | null, 
  * reopening and finishing the old task again does not create a second copy.
  */
 async function createNextOccurrence(a: Access, task: TaskRow, meta: Awaited<ReturnType<typeof listMeta>>) {
-  const rule = task.recurrence!;
   const today = new Date().toISOString().slice(0, 10);
+  const rule = anchorRecurrence(task.recurrence!, task.dueDate ?? today);
   const open = meta.statuses.find((s) => s.category !== 'done') ?? meta.statuses[0]!;
   const position = await positionFor(a.ws, task.listId);
   const next = await a.ws.tx(async (ws) => {
+    // Take the rule off the finished task first. If the task was finished twice at
+    // once (a double click, two people), only the request that clears it goes on.
+    const cleared = await ws.update(tasks, and(eq(tasks.id, task.id), isNotNull(tasks.recurrence))!, { recurrence: null });
+    if (!cleared.length) return null;
     const created = await ws.insert(tasks, {
       listId: task.listId,
       title: task.title,
@@ -134,9 +139,9 @@ async function createNextOccurrence(a: Access, task: TaskRow, meta: Awaited<Retu
           createdBy: a.userId,
         })),
       );
-    await ws.update(tasks, eq(tasks.id, task.id), { recurrence: null });
     return created;
   });
+  if (!next) return null;
   await record(a, { objectType: 'task', objectId: next.id, action: 'created', change: { title: next.title, repeatsFrom: task.id } }, 'task');
   await record(a, { objectType: 'task', objectId: task.id, action: 'recurred', change: { nextTaskId: next.id, dueDate: next.dueDate } }, 'task');
   return next;
@@ -320,7 +325,7 @@ export function taskRoutes(app: FastifyInstance) {
     const finished = statusChanged && category(updated.statusId) === 'done' && category(task.statusId) !== 'done';
     if (finished && updated.recurrence && !updated.parentTaskId) {
       const next = await createNextOccurrence(a, updated, meta);
-      return { task: { ...updated, recurrence: null }, nextTask: next };
+      return next ? { task: { ...updated, recurrence: null }, nextTask: next } : { task: { ...updated, recurrence: null } };
     }
     return { task: updated };
   });
