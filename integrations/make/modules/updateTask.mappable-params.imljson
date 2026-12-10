@@ -1,0 +1,64 @@
+[
+  {
+    "name": "taskId",
+    "type": "text",
+    "label": "Task ID",
+    "required": true
+  },
+  {
+    "name": "title",
+    "type": "text",
+    "label": "Title"
+  },
+  {
+    "name": "description",
+    "type": "text",
+    "label": "Description",
+    "multiline": true,
+    "help": "Markdown. Mention someone with @[Name](user-id)."
+  },
+  {
+    "name": "dueDate",
+    "type": "text",
+    "label": "Due date",
+    "help": "YYYY-MM-DD. Map a date with formatDate(date; \"YYYY-MM-DD\")."
+  },
+  {
+    "name": "priority",
+    "type": "select",
+    "label": "Priority",
+    "options": [
+      {
+        "label": "Urgent",
+        "value": "urgent"
+      },
+      {
+        "label": "High",
+        "value": "high"
+      },
+      {
+        "label": "Normal",
+        "value": "normal"
+      },
+      {
+        "label": "Low",
+        "value": "low"
+      }
+    ]
+  },
+  {
+    "name": "statusId",
+    "type": "text",
+    "label": "Status ID",
+    "help": "One of the List's statuses."
+  },
+  {
+    "name": "assigneeIds",
+    "type": "array",
+    "label": "Assignee user IDs",
+    "spec": {
+      "type": "text"
+    },
+    "help": "Replaces the current assignees."
+  }
+]

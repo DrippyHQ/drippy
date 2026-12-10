@@ -1,0 +1,8 @@
+[
+  {
+    "name": "q",
+    "type": "text",
+    "label": "Search words",
+    "required": true
+  }
+]

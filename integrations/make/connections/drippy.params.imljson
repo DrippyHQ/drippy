@@ -1,0 +1,24 @@
+[
+  {
+    "name": "baseUrl",
+    "type": "url",
+    "label": "Drippy URL",
+    "required": true,
+    "default": "https://app.drippy.app",
+    "help": "The address you open Drippy at, without a trailing slash."
+  },
+  {
+    "name": "workspaceId",
+    "type": "text",
+    "label": "Workspace ID",
+    "required": true,
+    "help": "The id after /w/ in the address bar when you are in the workspace."
+  },
+  {
+    "name": "apiToken",
+    "type": "password",
+    "label": "API token",
+    "required": true,
+    "help": "Starts with drp_. Create one under Integrations in that workspace. It can do what you can, in that workspace only."
+  }
+]

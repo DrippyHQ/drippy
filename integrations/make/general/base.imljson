@@ -1,0 +1,17 @@
+{
+  "baseUrl": "{{connection.baseUrl}}/api/w/{{connection.workspaceId}}",
+  "headers": {
+    "Authorization": "Bearer {{connection.apiToken}}",
+    "Accept": "application/json"
+  },
+  "response": {
+    "error": {
+      "message": "[{{statusCode}}] {{body.error}}"
+    }
+  },
+  "log": {
+    "sanitize": [
+      "request.headers.authorization"
+    ]
+  }
+}

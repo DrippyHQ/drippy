@@ -1,0 +1,135 @@
+{
+  "fileVersion": 1,
+  "generalCodeFiles": {
+    "base": "general/base.imljson",
+    "common": null,
+    "readme": "README.md",
+    "groups": "general/groups.json"
+  },
+  "components": {
+    "connection": {
+      "drippy": {
+        "label": "Drippy",
+        "connectionType": "basic",
+        "codeFiles": {
+          "communication": "connections/drippy.communication.imljson",
+          "params": "connections/drippy.params.imljson"
+        }
+      }
+    },
+    "module": {
+      "createTask": {
+        "label": "Create a Task",
+        "description": "Creates a task in a List.",
+        "moduleType": "action",
+        "actionCrud": "create",
+        "connection": "drippy",
+        "codeFiles": {
+          "communication": "modules/createTask.communication.imljson",
+          "mappableParams": "modules/createTask.mappable-params.imljson",
+          "interface": "modules/task.interface.imljson"
+        }
+      },
+      "updateTask": {
+        "label": "Update a Task",
+        "description": "Changes a task's title, description, status, priority, due date or assignees.",
+        "moduleType": "action",
+        "actionCrud": "update",
+        "connection": "drippy",
+        "codeFiles": {
+          "communication": "modules/updateTask.communication.imljson",
+          "mappableParams": "modules/updateTask.mappable-params.imljson",
+          "interface": "modules/task.interface.imljson"
+        }
+      },
+      "getTask": {
+        "label": "Get a Task",
+        "description": "Returns a task.",
+        "moduleType": "action",
+        "actionCrud": "read",
+        "connection": "drippy",
+        "codeFiles": {
+          "communication": "modules/getTask.communication.imljson",
+          "mappableParams": "modules/taskId.mappable-params.imljson",
+          "interface": "modules/task.interface.imljson"
+        }
+      },
+      "deleteTask": {
+        "label": "Delete a Task",
+        "description": "Deletes a task and its subtasks.",
+        "moduleType": "action",
+        "actionCrud": "delete",
+        "connection": "drippy",
+        "codeFiles": {
+          "communication": "modules/deleteTask.communication.imljson",
+          "mappableParams": "modules/taskId.mappable-params.imljson",
+          "interface": "modules/empty.interface.imljson"
+        }
+      },
+      "listTasks": {
+        "label": "List Tasks",
+        "description": "Returns the tasks in a List, one bundle each.",
+        "moduleType": "search",
+        "connection": "drippy",
+        "codeFiles": {
+          "communication": "modules/listTasks.communication.imljson",
+          "mappableParams": "modules/listId.mappable-params.imljson",
+          "interface": "modules/task.interface.imljson"
+        }
+      },
+      "searchTasks": {
+        "label": "Search Tasks",
+        "description": "Finds tasks whose title or description has all the words.",
+        "moduleType": "search",
+        "connection": "drippy",
+        "codeFiles": {
+          "communication": "modules/searchTasks.communication.imljson",
+          "mappableParams": "modules/searchTasks.mappable-params.imljson",
+          "interface": "modules/searchResult.interface.imljson"
+        }
+      },
+      "createComment": {
+        "label": "Comment on a Task",
+        "description": "Adds a comment to a task.",
+        "moduleType": "action",
+        "actionCrud": "create",
+        "connection": "drippy",
+        "codeFiles": {
+          "communication": "modules/createComment.communication.imljson",
+          "mappableParams": "modules/createComment.mappable-params.imljson",
+          "interface": "modules/comment.interface.imljson"
+        }
+      },
+      "watchEvents": {
+        "label": "Watch Events",
+        "description": "Starts the scenario when something changes in Drippy. Add the webhook address to Drippy under Integrations.",
+        "moduleType": "instant_trigger",
+        "webhook": "drippyEvents",
+        "codeFiles": {
+          "communication": "modules/watchEvents.communication.imljson",
+          "interface": "modules/event.interface.imljson"
+        }
+      }
+    },
+    "webhook": {
+      "drippyEvents": {
+        "label": "Drippy events",
+        "webhookType": "web",
+        "connection": null,
+        "codeFiles": {
+          "communication": "webhooks/drippyEvents.communication.imljson",
+          "params": "webhooks/drippyEvents.params.imljson"
+        }
+      }
+    },
+    "rpc": {
+      "listLists": {
+        "label": "Lists",
+        "connection": "drippy",
+        "codeFiles": {
+          "communication": "rpcs/listLists.communication.imljson"
+        }
+      }
+    }
+  }
+}
