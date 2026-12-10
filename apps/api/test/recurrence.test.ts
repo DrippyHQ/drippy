@@ -1,5 +1,5 @@
 import { describe, expect, it, beforeAll } from 'vitest';
-import { describeRecurrence, nextDueDate, nextOccurrence } from '@drippy/shared';
+import { anchorRecurrence, describeRecurrence, nextDueDate, nextOccurrence } from '@drippy/shared';
 import { seedWorkspace, signup, type Client } from './helpers.ts';
 
 describe('next occurrence', () => {
@@ -14,6 +14,18 @@ describe('next occurrence', () => {
   it('keeps month ends sensible', () => {
     expect(nextOccurrence('2027-01-31', { freq: 'monthly', interval: 1 })).toBe('2027-02-28');
     expect(nextOccurrence('2028-02-29', { freq: 'yearly', interval: 1 })).toBe('2029-02-28');
+  });
+
+  it('goes back to the 31st after a short month', () => {
+    const rule = anchorRecurrence({ freq: 'monthly', interval: 1 }, '2027-01-31');
+    expect(rule.monthDay).toBe(31);
+    expect(nextOccurrence('2027-01-31', rule)).toBe('2027-02-28');
+    expect(nextOccurrence('2027-02-28', rule)).toBe('2027-03-31');
+    expect(nextOccurrence('2027-03-31', rule)).toBe('2027-04-30');
+    const leap = anchorRecurrence({ freq: 'yearly', interval: 1 }, '2028-02-29');
+    expect(nextOccurrence(nextOccurrence('2028-02-29', leap), { ...leap, interval: 3 })).toBe('2032-02-29');
+    // Daily and weekly rules are left alone.
+    expect(anchorRecurrence({ freq: 'weekly', interval: 1 }, '2027-01-31')).toEqual({ freq: 'weekly', interval: 1 });
   });
 
   it('picks the next chosen weekday', () => {
@@ -71,6 +83,15 @@ describe('repeating tasks', () => {
     expect(again.nextTask).toBeUndefined();
     const old = await owner.get(`${A.w}/tasks/${task.id}`);
     expect(old.activity.map((x: any) => x.action)).toContain('recurred');
+  });
+
+  it('makes one next task when it is finished twice at once', async () => {
+    const { task } = await owner.post(`${A.w}/tasks`, { listId: A.list.id, title: 'Pay rent', dueDate: '2027-01-31', recurrence: { freq: 'monthly' } });
+    const results = await Promise.all([1, 2, 3].map(() => owner.patch(`${A.w}/tasks/${task.id}`, { statusId: done() })));
+    const made = results.filter((r) => r.nextTask);
+    expect(made).toHaveLength(1);
+    // The day of the month travels with the rule, so the 31st comes back after February.
+    expect(made[0].nextTask.recurrence).toEqual({ freq: 'monthly', interval: 1, monthDay: 31 });
   });
 
   it('can be switched off, and is for top-level tasks only', async () => {

@@ -145,8 +145,9 @@ Rules:
 - `customValues` is merged into the task's values; `null` removes one. Each value is validated
   against its field (see [Data model](data-model.md#custom-field-types)).
 - A subtask must be in its parent's List, and subtasks cannot have subtasks.
-- `recurrence` is `{ freq: 'daily' | 'weekly' | 'monthly' | 'yearly', interval?: 1–365, weekdays?: [0–6] }`
-  (weekdays for weekly, 0 = Sunday), or `null` to stop repeating. Top-level tasks only. When a
+- `recurrence` is `{ freq: 'daily' | 'weekly' | 'monthly' | 'yearly', interval?: 1–365, weekdays?: [0–6], monthDay?: 1–31 }`
+  (weekdays for weekly, 0 = Sunday; `monthDay` for monthly and yearly, set from the due date the first
+  time the task repeats, so a task due on the 31st returns to the 31st after a shorter month), or `null` to stop repeating. Top-level tasks only. When a
   repeating task moves into a done status, a copy is created in the List's first open status, with
   open copies of its subtasks, due on the next occurrence after its due date (or after today with no
   due date), skipping dates already past. The rule moves to the copy, so the finished task no longer
