@@ -4,6 +4,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { del, post, type Folder, type List, type Tree } from '../lib/api.ts';
 import { useCan, useLiveUpdates, useNotifications, useSession, useTree, useWorkspace, useWsId, useWsMutation } from '../lib/queries.ts';
 import { Logo } from '../components/Logo.tsx';
+import { Icon } from '../components/Icon.tsx';
+import { useTheme } from '../lib/theme.ts';
 import { InlineInput } from '../components/InlineInput.tsx';
 import { VerifyEmailBanner } from './AccountPages.tsx';
 
@@ -54,6 +56,7 @@ function Sidebar() {
   const inbox = useNotifications(ws);
   const [addingSpace, setAddingSpace] = useState(false);
   const createSpace = useWsMutation(ws, (name: string) => post(`/w/${ws}/spaces`, { name }));
+  const { theme, toggle: toggleTheme } = useTheme();
 
   async function logout() {
     await post('/auth/logout');
@@ -66,9 +69,14 @@ function Sidebar() {
     <aside className="sidebar">
       <div className="ws-switch">
         <button className="ws-name" onClick={() => setSwitcher((s) => !s)}>
-          <Logo size={22} />
-          <span>{workspace.data?.workspace.name}</span>
-          <span className="caret">▾</span>
+          <Logo size={24} />
+          <span className="ws-label">
+            <span className="ws-title ellipsis">{workspace.data?.workspace.name}</span>
+            <span className="ws-sub">{me?.isGuest ? 'Guest access' : me?.roleName}</span>
+          </span>
+          <span className="caret">
+            <Icon name="chevd" size={14} />
+          </span>
         </button>
         {switcher && (
           <div className="menu" onMouseLeave={() => setSwitcher(false)}>
@@ -101,23 +109,36 @@ function Sidebar() {
           if (search.trim()) nav(`/w/${ws}/search?q=${encodeURIComponent(search.trim())}`);
         }}
       >
-        <input type="search" placeholder="Search tasks and Lists" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <Icon name="search" size={15} />
+        <input type="search" aria-label="Search" placeholder="Search tasks and Lists" value={search} onChange={(e) => setSearch(e.target.value)} />
       </form>
 
       <nav className="side-nav">
         <NavLink to={`/w/${ws}/inbox`}>
-          Inbox {!!inbox.data?.unread && <span className="badge">{inbox.data.unread}</span>}
+          <Icon name="inbox" /> Inbox {!!inbox.data?.unread && <span className="badge">{inbox.data.unread}</span>}
         </NavLink>
-        {can('members.manage') && <NavLink to={`/w/${ws}/settings/members`}>People</NavLink>}
-        {can('members.manage') && <NavLink to={`/w/${ws}/settings/roles`}>Roles</NavLink>}
-        {!me?.isGuest && <NavLink to={`/w/${ws}/settings/integrations`}>Integrations</NavLink>}
+        {can('members.manage') && (
+          <NavLink to={`/w/${ws}/settings/members`}>
+            <Icon name="users" /> People
+          </NavLink>
+        )}
+        {can('members.manage') && (
+          <NavLink to={`/w/${ws}/settings/roles`}>
+            <Icon name="shield" /> Roles
+          </NavLink>
+        )}
+        {!me?.isGuest && (
+          <NavLink to={`/w/${ws}/settings/integrations`}>
+            <Icon name="plug" /> Integrations
+          </NavLink>
+        )}
       </nav>
 
       <div className="side-head">
         <span>Spaces</span>
         {can('structure.manage') && (
-          <button className="icon-btn" title="New Space" onClick={() => setAddingSpace(true)}>
-            +
+          <button className="icon-btn" title="New Space" aria-label="New Space" onClick={() => setAddingSpace(true)}>
+            <Icon name="plus" size={14} />
           </button>
         )}
       </div>
@@ -136,6 +157,17 @@ function Sidebar() {
             }}
           />
         )}
+      </div>
+      <div className="side-foot">
+        <button
+          className="icon-btn theme-toggle"
+          onClick={toggleTheme}
+          aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+          title={theme === 'dark' ? 'Light theme' : 'Dark theme'}
+        >
+          <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
+          <span>{theme === 'dark' ? 'Light theme' : 'Dark theme'}</span>
+        </button>
       </div>
     </aside>
   );
@@ -159,15 +191,17 @@ function SpaceNode({ spaceId, tree }: { spaceId: string; tree: Tree }) {
   return (
     <div className="tree-space">
       <div className="tree-row space-row">
-        <button className="twisty" onClick={() => setOpen(!open)}>
-          {open ? '▾' : '▸'}
+        <button className="twisty" onClick={() => setOpen(!open)} aria-expanded={open} aria-label={open ? 'Collapse' : 'Expand'}>
+          <Icon name={open ? 'chevd' : 'chevr'} size={14} />
         </button>
-        <span className="space-dot" style={{ background: space.color }} />
+        <span className="space-badge" style={{ background: space.color }}>
+          {space.name.trim().charAt(0).toUpperCase()}
+        </span>
         <span className="grow ellipsis">{space.name}</span>
         {(can('structure.manage') || can('settings.manage')) && (
           <span className="row-actions">
-            <button className="icon-btn" onClick={() => setMenu(!menu)} title="Space options">
-              ⋯
+            <button className="icon-btn" onClick={() => setMenu(!menu)} title="Space options" aria-label="Space options">
+              <Icon name="more" />
             </button>
             {menu && (
               <div className="menu right" onMouseLeave={() => setMenu(false)}>
@@ -237,25 +271,27 @@ function FolderNode({ folder, tree }: { folder: Folder; tree: Tree }) {
   return (
     <div>
       <div className="tree-row">
-        <button className="twisty" onClick={() => setOpen(!open)}>
-          {open ? '▾' : '▸'}
+        <button className="twisty" onClick={() => setOpen(!open)} aria-expanded={open} aria-label={open ? 'Collapse' : 'Expand'}>
+          <Icon name={open ? 'chevd' : 'chevr'} size={14} />
         </button>
-        <span className="folder-icon">▤</span>
+        <span className="folder-icon">
+          <Icon name="folder" size={15} />
+        </span>
         <span className="grow ellipsis">{folder.name}</span>
         {can('structure.manage') && (
           <span className="row-actions hover-only">
-            <button className="icon-btn" title="New List in folder" onClick={() => setAdding('list')}>
-              +
+            <button className="icon-btn" title="New List in folder" aria-label="New List in folder" onClick={() => setAdding('list')}>
+              <Icon name="plus" size={14} />
             </button>
-            <button className="icon-btn" title="New sub-folder" onClick={() => setAdding('folder')}>
-              ▤
+            <button className="icon-btn" title="New sub-folder" aria-label="New sub-folder" onClick={() => setAdding('folder')}>
+              <Icon name="folder" size={14} />
             </button>
             <button
               className="icon-btn"
               title="Delete folder"
               onClick={() => confirm(`Delete the Folder "${folder.name}" and everything in it?`) && remove.mutate(undefined)}
             >
-              ×
+              <Icon name="x" size={14} />
             </button>
           </span>
         )}
@@ -288,7 +324,9 @@ function ListLink({ list }: { list: List }) {
   const ws = useWsId();
   return (
     <NavLink to={`/w/${ws}/l/${list.id}`} className="tree-row list-link">
-      <span className="list-dot">•</span>
+      <span className="list-dot">
+        <Icon name="list" size={15} />
+      </span>
       <span className="grow ellipsis">{list.name}</span>
     </NavLink>
   );

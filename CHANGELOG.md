@@ -5,7 +5,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+- The web app follows the new design system: warm paper and ink with one teal accent, Bricolage
+  Grotesque titles and Inter text, a light sidebar with icons, the "Fill-up drop" logo and favicon,
+  status pills with a drop that fills as work moves from To do to Done, and a dashed ring on client
+  guests' avatars. See [Design system](docs/design.md).
+
 ### Added
+- Dark theme, switched from the foot of the sidebar and remembered in the browser; it follows the
+  system setting until you choose.
 - Sign in with Google (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`): links to the account with the same
   email or creates one without a password; two-factor still applies. Accounts made this way can set a
   password under Your account.
