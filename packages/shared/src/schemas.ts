@@ -159,6 +159,8 @@ export const MENTION_PATTERN = '@\\[([^\\]\\n]{1,120})\\]\\(([0-9a-fA-F-]{36})\\
 export const markNotificationsReadSchema = z.object({ ids: z.array(id).max(200).optional() });
 export const notificationQuerySchema = z.object({
   unread: z.enum(['true', 'false']).optional(),
+  /** Only this kind, for the Inbox's Mentions and Assigned tabs. */
+  kind: z.enum(['assigned', 'mentioned', 'commented', 'status_changed']).optional(),
   before: z.iso.datetime({ offset: true }).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
 });

@@ -234,7 +234,7 @@ apply; grouping and sort do not), with undated tasks in a side tray.
 
 | Method | Path | Body | Permission |
 | --- | --- | --- | --- |
-| GET | `/w/:ws/notifications?unread=true&before=<iso time>&limit=50` | — | Any. The caller's own notifications, newest first: `{ notifications: [{ id, kind, data, readAt, createdAt, taskId, taskTitle, listId, actorId, actorName }], unread }` |
+| GET | `/w/:ws/notifications?unread=true&kind=mentioned&before=<iso time>&limit=50` | — | Any. The caller's own notifications, newest first, optionally only unread ones or one `kind` (`assigned`, `mentioned`, `commented`, `status_changed`): `{ notifications: [{ id, kind, data, readAt, createdAt, taskId, taskTitle, listId, actorId, actorName }], unread }` |
 | POST | `/w/:ws/notifications/read` | `{ ids? }` | Any. Marks those (or, without `ids`, all) read. Returns `{ unread }` |
 | GET | `/w/:ws/search?q=` | — | Any. `{ tasks: [{ id, title, listId, listName, parentTaskId, statusName, statusColor }], lists: [{ id, name, spaceId, spaceName }] }`: up to 30 tasks whose title or description contains every word, title matches first, and 10 Lists by name. Only what the caller can see; archived Lists are left out |
 

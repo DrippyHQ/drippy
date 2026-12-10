@@ -16,6 +16,7 @@ export function inboxRoutes(app: FastifyInstance) {
     const q = parse(notificationQuerySchema, req.query);
     const items = await inbox(a, {
       unreadOnly: q.unread === 'true',
+      ...(q.kind ? { kind: q.kind } : {}),
       ...(q.before ? { before: new Date(q.before) } : {}),
       limit: q.limit,
     });

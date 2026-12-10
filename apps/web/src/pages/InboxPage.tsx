@@ -1,7 +1,8 @@
+import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { post, type Notification } from '../lib/api.ts';
-import { keys, useNotifications, useWsId } from '../lib/queries.ts';
+import { keys, useNotifications, useWsId, type InboxTab } from '../lib/queries.ts';
 
 const WHAT: Record<Notification['kind'], string> = {
   assigned: 'assigned you to',
@@ -10,12 +11,20 @@ const WHAT: Record<Notification['kind'], string> = {
   status_changed: 'changed the status of',
 };
 
+const TABS: [InboxTab, string][] = [
+  ['all', 'All'],
+  ['unread', 'Unread'],
+  ['mentioned', 'Mentions'],
+  ['assigned', 'Assigned to me'],
+];
+
 /** Your notifications in this workspace, newest first. */
 export function InboxPage() {
   const ws = useWsId();
   const nav = useNavigate();
   const qc = useQueryClient();
-  const inbox = useNotifications(ws);
+  const [tab, setTab] = useState<InboxTab>('all');
+  const inbox = useNotifications(ws, tab);
   const refresh = () => qc.invalidateQueries({ queryKey: keys.notifications(ws) });
 
   async function open(n: Notification) {
@@ -35,8 +44,16 @@ export function InboxPage() {
         )}
       </div>
       <p className="muted">When someone assigns you, mentions you, or comments on or moves your tasks.</p>
+      <div className="tabs" role="tablist">
+        {TABS.map(([key, label]) => (
+          <button key={key} role="tab" aria-selected={tab === key} className={`chip-btn${tab === key ? ' on' : ''}`} onClick={() => setTab(key)}>
+            {label}
+            {key === 'unread' && !!inbox.data?.unread && <> · {inbox.data.unread}</>}
+          </button>
+        ))}
+      </div>
       {inbox.isLoading && <p className="muted">Loading…</p>}
-      {!inbox.isLoading && items.length === 0 && <p className="muted">Nothing here yet.</p>}
+      {!inbox.isLoading && items.length === 0 && <p className="muted">{tab === 'all' ? 'Nothing here yet.' : "You're all caught up."}</p>}
       <ul className="inbox">
         {items.map((n) => (
           <li key={n.id}>

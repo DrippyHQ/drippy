@@ -29,7 +29,7 @@ export const keys = {
   tasks: (ws: string, list: string) => ['ws', ws, 'tasks', list] as const,
   task: (ws: string, id: string) => ['ws', ws, 'task', id] as const,
   views: (ws: string, list: string) => ['ws', ws, 'views', list] as const,
-  notifications: (ws: string) => ['ws', ws, 'notifications'] as const,
+  notifications: (ws: string, tab?: string) => (tab ? (['ws', ws, 'notifications', tab] as const) : (['ws', ws, 'notifications'] as const)),
 };
 
 export function useWsId() {
@@ -78,10 +78,14 @@ export const useTask = (ws: string, id: string) =>
       ),
   });
 
-export const useNotifications = (ws: string) =>
+/** The Inbox's tabs: everything, unread only, or one kind. */
+export type InboxTab = 'all' | 'unread' | 'mentioned' | 'assigned';
+const TAB_QUERY: Record<InboxTab, string> = { all: '', unread: '?unread=true', mentioned: '?kind=mentioned', assigned: '?kind=assigned' };
+
+export const useNotifications = (ws: string, tab: InboxTab = 'all') =>
   useQuery({
-    queryKey: keys.notifications(ws),
-    queryFn: () => get<{ notifications: Notification[]; unread: number }>(`/w/${ws}/notifications`),
+    queryKey: keys.notifications(ws, tab),
+    queryFn: () => get<{ notifications: Notification[]; unread: number }>(`/w/${ws}/notifications${TAB_QUERY[tab]}`),
   });
 
 export const useViews = (ws: string, list: string) =>
