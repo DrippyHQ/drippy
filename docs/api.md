@@ -48,8 +48,8 @@ curl -H "Authorization: Bearer drp_…" https://drippy.example.com/api/w/<worksp
 | POST | `/auth/verify-email/resend` | — | Signed in. Sends a new link |
 | POST | `/auth/password/forgot` | `{ email }` | Emails a reset link (`/reset-password/<token>`, 1 hour) if the account exists. Always `{ ok: true }` |
 | POST | `/auth/password/reset` | `{ token, password }` | Sets the password, confirms the email, signs the account out everywhere. Two-factor stays on |
-| GET | `/me` | — | `{ user: { id, email, name, emailVerified }, notifyByEmail, twoFactor: { enabled, recoveryCodesLeft }, hasPassword, googleLinked, requireEmailVerification, workspaces: [{ id, name, roleName, roleKind }] }` |
-| PATCH | `/me` | `{ name?, notifyByEmail? }` | `notifyByEmail` turns off the emails for assignments and mentions; the Inbox still gets them |
+| GET | `/me` | — | `{ user: { id, email, name, emailVerified }, notifyByEmail, emailPrefs: { assigned, mentioned, commented, status_changed, digest }, timeZone, twoFactor: { enabled, recoveryCodesLeft }, hasPassword, googleLinked, requireEmailVerification, workspaces: [{ id, name, roleName, roleKind }] }` |
+| PATCH | `/me` | `{ name?, notifyByEmail?, emailPrefs?, timeZone? }` | `notifyByEmail` is the master switch for notification emails; the Inbox still gets everything. `emailPrefs` changes only the keys given: one per notification kind (defaults: assigned and mentioned on, the rest off) and `digest`, which sends one email a day at 8 AM in `timeZone` (an IANA name) instead of one per event |
 | POST | `/me/password` | `{ currentPassword, newPassword }` | Signs out every other session. Accounts without a password (made with Google) leave out `currentPassword` to set their first one |
 | POST | `/me/2fa/setup` | — | `{ secret, otpauthUri }` for the authenticator app. Nothing changes until `enable` |
 | POST | `/me/2fa/enable` | `{ code }` | Turns two-factor on; returns `{ recoveryCodes }` (ten, shown once). Signs out every other session |

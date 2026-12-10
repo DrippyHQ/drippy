@@ -85,6 +85,13 @@
       "when": 1796894647869,
       "tag": "0011_time_entries",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796908497343,
+      "tag": "0012_email_prefs",
+      "breakpoints": true
     }
   ]
 }

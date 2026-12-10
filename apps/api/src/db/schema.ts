@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import type { Recurrence } from '@drippy/shared';
+import type { EmailPrefs, Recurrence } from '@drippy/shared';
 import {
   pgTable,
   uuid,
@@ -63,6 +63,11 @@ export const users = pgTable('users', {
   recoveryCodes: jsonb('recovery_codes').$type<string[]>(),
   /** Email me when I'm mentioned or assigned. The in-app inbox always gets them. */
   notifyByEmail: boolean('notify_by_email').notNull().default(true),
+  /** Per kind of notification, and whether they come as a daily digest. Missing keys use DEFAULT_EMAIL_PREFS. */
+  emailPrefs: jsonb('email_prefs').$type<Partial<EmailPrefs>>().notNull().default({}),
+  /** For the 8 AM digest. */
+  timeZone: text('time_zone').notNull().default('UTC'),
+  digestSentAt: timestamp('digest_sent_at', { withTimezone: true }),
   createdAt: createdAt(),
 });
 

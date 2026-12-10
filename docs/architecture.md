@@ -46,7 +46,8 @@ more copies of either role; the API is stateless.
 
 - **Data**: everything, including customisation (see [Data model](data-model.md)).
 - **Job queue**: [pg-boss](https://github.com/timgit/pg-boss), in its own `pgboss` schema. One
-  hourly job deletes expired sessions and sign-in tokens. Notifications, webhooks and imports will run here.
+  hourly job deletes expired sessions and sign-in tokens; `storage-gc` deletes files; `digest`
+  runs every half hour and emails the daily digest to people for whom it is 8 AM (`src/data/digest.ts`).
 - **Live updates**: after every change the API records an activity row and calls
   `pg_notify('drippy_changes', …)`. Each API copy holds one `LISTEN` connection and forwards events
   to the browsers connected for that workspace. Events only say *what* changed (topic and ids); the

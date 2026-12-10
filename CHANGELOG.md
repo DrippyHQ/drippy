@@ -24,6 +24,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   guests' avatars. See [Design system](docs/design.md).
 
 ### Added
+- Email choices per kind of notification (assigned, mentions, comments, status changes) and a daily
+  digest: one email at 8 AM in your own time zone instead of one per event. Set under Your account.
 - Inbox tabs: All, Unread, Mentions and Assigned to me (`?kind=` on the notifications API).
 - An "Assigned to me" chip on List, Board and Calendar, and "Me" as an assignee filter value. Saved in
   a view, it shows each person their own tasks.

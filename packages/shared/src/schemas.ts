@@ -24,7 +24,31 @@ export const loginTwoFactorSchema = z.object({ challenge: token, code: secondFac
 export const verifyEmailSchema = z.object({ token });
 export const forgotPasswordSchema = z.object({ email: z.email().max(254) });
 export const resetPasswordSchema = z.object({ token, password });
-export const updateProfileSchema = z.object({ name: name.optional(), notifyByEmail: z.boolean().optional() });
+/**
+ * Which notifications also come by email. With `digest` on, they come as one email a day
+ * (8 AM in the person's time zone) instead of one per event.
+ */
+export const EMAIL_PREF_KEYS = ['assigned', 'mentioned', 'commented', 'status_changed', 'digest'] as const;
+export type EmailPrefs = Record<(typeof EMAIL_PREF_KEYS)[number], boolean>;
+export const DEFAULT_EMAIL_PREFS: EmailPrefs = { assigned: true, mentioned: true, commented: false, status_changed: false, digest: false };
+const emailPrefs = z.object(Object.fromEntries(EMAIL_PREF_KEYS.map((k) => [k, z.boolean().optional()])) as Record<(typeof EMAIL_PREF_KEYS)[number], z.ZodOptional<z.ZodBoolean>>).strict();
+const isTimeZone = (tz: string) => {
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
+};
+export const updateProfileSchema = z.object({
+  name: name.optional(),
+  /** The master switch: off means no notification emails at all. */
+  notifyByEmail: z.boolean().optional(),
+  /** Changes only the keys given. */
+  emailPrefs: emailPrefs.optional(),
+  /** IANA name such as Asia/Kolkata; the web app sends the browser's. */
+  timeZone: z.string().max(64).refine(isTimeZone, 'Unknown time zone').optional(),
+});
 /** currentPassword may be left out only by accounts that have none yet (Google sign-in). */
 export const changePasswordSchema = z.object({ currentPassword: z.string().max(200).optional(), newPassword: password });
 export const totpCodeSchema = z.object({ code: secondFactor });

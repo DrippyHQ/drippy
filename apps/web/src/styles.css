@@ -1851,3 +1851,19 @@ a.btn {
   font-weight: 400;
   margin-left: 6px;
 }
+.pref-list {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0 0 0 24px;
+  display: grid;
+  gap: 10px;
+}
+.pref-list[aria-disabled='true'] {
+  opacity: 0.55;
+}
+.pref-list label {
+  align-items: flex-start;
+}
+.block {
+  display: block;
+}

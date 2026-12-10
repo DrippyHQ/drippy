@@ -1,5 +1,5 @@
 import { and, desc, eq, inArray, isNull, lt, sql } from 'drizzle-orm';
-import { MENTION_PATTERN } from '@drippy/shared';
+import { DEFAULT_EMAIL_PREFS, MENTION_PATTERN, type EmailPrefs } from '@drippy/shared';
 import { db } from '../db/client.ts';
 import { members, notifications, tasks, users, workspaces, type NotificationKind } from '../db/schema.ts';
 import type { Access } from './access.ts';
@@ -18,8 +18,8 @@ export function mentionedUserIds(text: string): string[] {
   return [...ids];
 }
 
-/** Kinds that also go out by email, for people who keep email on. */
-const EMAILED: NotificationKind[] = ['assigned', 'mentioned'];
+/** A person's email choices with the defaults filled in. */
+export const emailPrefsOf = (u: { emailPrefs: Partial<EmailPrefs> }): EmailPrefs => ({ ...DEFAULT_EMAIL_PREFS, ...u.emailPrefs });
 
 /**
  * Puts a notification in each recipient's inbox. Skips the person who made
@@ -61,18 +61,23 @@ export async function notify(
   );
   await publish({ workspaceId: a.workspaceId, topic: 'notifications', userIds: allowed.map((p) => p.userId) });
 
-  const toEmail = allowed.filter((p) => EMAILED.includes(p.kind));
-  if (!toEmail.length) return;
   const people = await db
-    .select({ id: users.id, email: users.email, notifyByEmail: users.notifyByEmail })
+    .select({ id: users.id, email: users.email, notifyByEmail: users.notifyByEmail, emailPrefs: users.emailPrefs })
     .from(users)
-    .where(inArray(users.id, toEmail.map((p) => p.userId)));
+    .where(inArray(users.id, allowed.map((p) => p.userId)));
+  // Email now only for the kinds each person chose, and not for people who take the daily digest.
+  const toEmail = allowed.filter((p) => {
+    const person = people.find((u) => u.id === p.userId);
+    if (!person?.notifyByEmail) return false;
+    const prefs = emailPrefsOf(person);
+    return prefs[p.kind] && !prefs.digest;
+  });
+  if (!toEmail.length) return;
   const [actor] = await db.select({ name: users.name }).from(users).where(eq(users.id, a.userId));
   const [ws] = await db.select({ name: workspaces.name }).from(workspaces).where(eq(workspaces.id, a.workspaceId));
   const link = `${config.appUrl}/w/${a.workspaceId}/l/${task.listId}?task=${task.id}`;
   for (const p of toEmail) {
-    const person = people.find((u) => u.id === p.userId);
-    if (!person?.notifyByEmail) continue;
+    const person = people.find((u) => u.id === p.userId)!;
     sendMailInBackground(notificationMail(person.email, actor?.name ?? 'Someone', p.kind, task.title, ws?.name ?? 'Drippy', link));
   }
 }

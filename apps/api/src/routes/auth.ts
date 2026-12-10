@@ -39,6 +39,7 @@ import { HttpError, badRequest } from '../lib/errors.ts';
 import { sendMailInBackground } from '../lib/mailer.ts';
 import { resetPasswordMail, securityNoticeMail, verifyEmailMail } from '../lib/emails.ts';
 import { workspacesForUser } from '../data/workspaces.ts';
+import { emailPrefsOf } from '../data/notifications.ts';
 import { googleAuthStart, googleEnabled, googleProfile, safeNext, type GoogleProfile } from '../auth/google.ts';
 import { config } from '../config.ts';
 
@@ -257,6 +258,8 @@ export function authRoutes(app: FastifyInstance) {
     return {
       user: publicUser(user),
       notifyByEmail: u.notifyByEmail,
+      emailPrefs: emailPrefsOf(u),
+      timeZone: u.timeZone,
       twoFactor: await twoFactorStatus(user.id),
       hasPassword: !!u.passwordHash,
       googleLinked: !!u.googleSub,
@@ -269,9 +272,12 @@ export function authRoutes(app: FastifyInstance) {
   app.patch('/me', async (req) => {
     const user = requireUser(req);
     const body = parse(updateProfileSchema, req.body);
-    if (body.name !== undefined || body.notifyByEmail !== undefined) await db.update(users).set(body).where(eq(users.id, user.id));
+    const { emailPrefs, ...rest } = body;
+    const before = await loadUser(user.id);
+    const set = { ...rest, ...(emailPrefs ? { emailPrefs: { ...before.emailPrefs, ...emailPrefs } } : {}) };
+    if (Object.keys(set).length) await db.update(users).set(set).where(eq(users.id, user.id));
     const u = await loadUser(user.id);
-    return { user: { ...publicUser(user), name: u.name }, notifyByEmail: u.notifyByEmail };
+    return { user: { ...publicUser(user), name: u.name }, notifyByEmail: u.notifyByEmail, emailPrefs: emailPrefsOf(u), timeZone: u.timeZone };
   });
 
   /** Changing the password signs out every other session. */

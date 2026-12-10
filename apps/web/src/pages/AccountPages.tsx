@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import QRCode from 'qrcode';
+import type { EmailPrefs } from '@drippy/shared';
 import { patch, post } from '../lib/api.ts';
 import { keys, useSession } from '../lib/queries.ts';
 import { Logo } from '../components/Logo.tsx';
@@ -181,7 +182,7 @@ export function AccountPage() {
         <h1>Your account</h1>
         <p className="muted">{session.data.user.email}</p>
         <ProfileForm name={session.data.user.name} />
-        <EmailSettings on={session.data.notifyByEmail} />
+        <EmailSettings on={session.data.notifyByEmail} prefs={session.data.emailPrefs} />
         {session.data.googleLinked && (
           <div className="card-box">
             <h2>Google</h2>
@@ -219,19 +220,49 @@ function ProfileForm({ name: initial }: { name: string }) {
   );
 }
 
-function EmailSettings({ on }: { on: boolean }) {
+const EMAIL_CHOICES: [Exclude<keyof EmailPrefs, 'digest'>, string, string][] = [
+  ['assigned', 'Assigned to me', 'When someone gives you a task'],
+  ['mentioned', '@mentions', 'When someone mentions you in a comment or description'],
+  ['commented', 'Comments on my tasks', 'Replies on tasks you created or are assigned to'],
+  ['status_changed', 'Status changes', 'When a task you follow moves'],
+];
+
+function EmailSettings({ on, prefs }: { on: boolean; prefs: EmailPrefs }) {
   const qc = useQueryClient();
+  const save = (body: object) => patch('/me', body).then(() => qc.invalidateQueries({ queryKey: keys.me }));
+  // The digest goes out at 8 AM where you are, so send the browser's time zone along.
+  const setPref = (key: keyof EmailPrefs, value: boolean) =>
+    save({ emailPrefs: { [key]: value }, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone });
   return (
     <div className="card-box">
       <h2>Email notifications</h2>
+      <p className="muted small">Your Inbox always gets everything. Choose what also comes by email.</p>
       <label className="row gap small">
-        <input
-          type="checkbox"
-          checked={on}
-          onChange={(e) => patch('/me', { notifyByEmail: e.target.checked }).then(() => qc.invalidateQueries({ queryKey: keys.me }))}
-        />
-        Email me when someone assigns me a task or mentions me. Everything else stays in the Inbox.
+        <input type="checkbox" checked={on} onChange={(e) => save({ notifyByEmail: e.target.checked })} />
+        Send me notification emails
       </label>
+      <ul className="pref-list" aria-disabled={!on}>
+        {EMAIL_CHOICES.map(([key, label, hint]) => (
+          <li key={key}>
+            <label className="row gap small">
+              <input type="checkbox" disabled={!on} checked={prefs[key]} onChange={(e) => setPref(key, e.target.checked)} />
+              <span>
+                {label}
+                <span className="muted block">{hint}</span>
+              </span>
+            </label>
+          </li>
+        ))}
+        <li>
+          <label className="row gap small">
+            <input type="checkbox" disabled={!on} checked={prefs.digest} onChange={(e) => setPref('digest', e.target.checked)} />
+            <span>
+              Daily digest
+              <span className="muted block">One email at 8 AM instead of one per event</span>
+            </span>
+          </label>
+        </li>
+      </ul>
     </div>
   );
 }
