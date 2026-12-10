@@ -74,7 +74,7 @@ The container itself understands:
 | `MIGRATE` | on | Set `false` to stop `api` and `worker` from migrating on start; then run the `migrate` role yourself |
 | `DB_POOL_SIZE` | `10` | Database connections per process |
 | `WEB_DIST` | `/app/web` | Built web app to serve |
-| `STORAGE_DIR` | `/data/files` in the image | Folder for attachments when `S3_BUCKET` is empty |
+| `STORAGE_DIR` | `/data/files` in the image | Folder for attachments and profile photos when `S3_BUCKET` is empty |
 
 ## Email
 

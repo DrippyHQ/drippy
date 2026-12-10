@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { del, get, patch, post, put, type Invite, type Member, type Share, type Tree } from '../lib/api.ts';
+import { Face } from '../components/TaskBits.tsx';
 import { useMembers, useRoles, useTree, useWsId, useWsMutation, useSession } from '../lib/queries.ts';
 
 export function MembersPage() {
@@ -39,7 +40,10 @@ export function MembersPage() {
           {members.data?.map((m) => (
             <tr key={m.id}>
               <td>
-                {m.name} {m.userId === session.data?.user.id && <span className="muted small">(you)</span>}
+                <span className="row gap">
+                  <Face member={m} />
+                  {m.name} {m.userId === session.data?.user.id && <span className="muted small">(you)</span>}
+                </span>
               </td>
               <td className="muted">{m.email}</td>
               <td>

@@ -68,16 +68,21 @@ export function Avatars({ ids, members, max = 3 }: { ids: string[]; members: Mem
   return (
     <span className="avatars">
       {people.slice(0, max).map((m) => (
-        <span
-          key={m.userId}
-          className={`avatar${m.kind === 'guest' ? ' guest' : ''}`}
-          title={m.kind === 'guest' ? `${m.name} (guest)` : m.name}
-          style={avatarStyle(m.userId)}
-        >
-          {initials(m.name)}
-        </span>
+        <Face key={m.userId} member={m} title={m.kind === 'guest' ? `${m.name} (guest)` : m.name} />
       ))}
       {people.length > max && <span className="avatar more">+{people.length - max}</span>}
+    </span>
+  );
+}
+
+/** One person: their photo, or their initials on a tint. Guests get a dashed ring. */
+export function Face({ member, userId, name, title, size }: { member?: Member; userId?: string; name?: string; title?: string; size?: number }) {
+  const id = member?.userId ?? userId ?? '';
+  const label = member?.name ?? name ?? '?';
+  const style = { ...avatarStyle(id), ...(size ? { width: size, height: size, fontSize: Math.round(size * 0.4) } : {}) };
+  return (
+    <span className={`avatar${member?.kind === 'guest' ? ' guest' : ''}`} title={title ?? label} style={style}>
+      {member?.avatarUrl ? <img src={member.avatarUrl} alt="" /> : initials(label)}
     </span>
   );
 }

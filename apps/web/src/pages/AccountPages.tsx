@@ -3,7 +3,8 @@ import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-r
 import { useQueryClient } from '@tanstack/react-query';
 import QRCode from 'qrcode';
 import type { EmailPrefs } from '@drippy/shared';
-import { patch, post } from '../lib/api.ts';
+import { del, patch, post, type Member, type User } from '../lib/api.ts';
+import { Face } from '../components/TaskBits.tsx';
 import { keys, useSession } from '../lib/queries.ts';
 import { Logo } from '../components/Logo.tsx';
 
@@ -181,6 +182,7 @@ export function AccountPage() {
         </p>
         <h1>Your account</h1>
         <p className="muted">{session.data.user.email}</p>
+        <PhotoForm user={session.data.user} />
         <ProfileForm name={session.data.user.name} />
         <EmailSettings on={session.data.notifyByEmail} prefs={session.data.emailPrefs} />
         {session.data.googleLinked && (
@@ -192,6 +194,44 @@ export function AccountPage() {
         <PasswordForm hasPassword={session.data.hasPassword} />
         <TwoFactor enabled={session.data.twoFactor.enabled} left={session.data.twoFactor.recoveryCodesLeft} hasPassword={session.data.hasPassword} />
       </div>
+    </div>
+  );
+}
+
+function PhotoForm({ user }: { user: User }) {
+  const qc = useQueryClient();
+  const input = useRef<HTMLInputElement>(null);
+  const { submit, error, busy } = useSubmit(async () => {
+    const file = input.current?.files?.[0];
+    if (!file) return;
+    const body = new FormData();
+    body.append('file', file);
+    const res = await fetch('/api/me/avatar', { method: 'POST', body, credentials: 'same-origin' });
+    input.current!.value = '';
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? `Upload failed (${res.status})`);
+    await qc.invalidateQueries();
+  });
+  const remove = useSubmit(async () => {
+    await del('/me/avatar');
+    await qc.invalidateQueries();
+  });
+  return (
+    <div className="card-box">
+      <h2>Photo</h2>
+      <div className="row gap">
+        <Face userId={user.id} name={user.name} size={56} member={{ userId: user.id, name: user.name, avatarUrl: user.avatarUrl, kind: 'member' } as Member} />
+        <button className="btn" disabled={busy} onClick={() => input.current?.click()}>
+          {user.avatarUrl ? 'Change photo' : 'Add a photo'}
+        </button>
+        {user.avatarUrl && (
+          <button className="btn ghost" disabled={remove.busy} onClick={() => void remove.submit()}>
+            Remove
+          </button>
+        )}
+        <input ref={input} type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onChange={() => void submit()} />
+      </div>
+      <p className="muted small">PNG, JPEG, WebP or GIF, up to 2 MB. People in your workspaces see it.</p>
+      {(error || remove.error) && <p className="error">{error || remove.error}</p>}
     </div>
   );
 }
