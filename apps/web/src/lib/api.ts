@@ -34,6 +34,13 @@ export interface User {
   id: string;
   email: string;
   name: string;
+  emailVerified: boolean;
+}
+export interface Session {
+  user: User;
+  twoFactor: { enabled: boolean; recoveryCodesLeft: number };
+  requireEmailVerification: boolean;
+  workspaces: WorkspaceSummary[];
 }
 export interface WorkspaceSummary {
   id: string;

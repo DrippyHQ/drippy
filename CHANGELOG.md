@@ -6,6 +6,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Email over SMTP (`SMTP_URL`, `MAIL_FROM`). Without a mail server, emails and their links are written to
+  the API log.
+- Email verification: new accounts get a confirmation link. With `REQUIRE_EMAIL_VERIFICATION` (on by default
+  when SMTP is set up), creating a workspace waits for it. Existing accounts count as verified.
+- Password reset by email, and changing the password from the new **Your account** page.
+- Two-factor sign-in for every account: an authenticator app (TOTP) plus ten one-time recovery codes. Secrets
+  are encrypted with `DRIPPY_SECRET_KEY`.
+- Security notice emails when a password or two-factor setting changes.
+- Invites are emailed.
+- Admin commands `user:reset-link`, `user:verify-email` and `user:2fa-reset`.
+- CI on GitHub Actions: type check, tests against Postgres 18, and the web build.
 - Documentation in `docs/`: self-hosting, development, architecture, data model, permissions and
   guests, API reference.
 - `drippy admin` operator commands (`health`, `workspace:list|get|create|status|plan|export|import|delete`)

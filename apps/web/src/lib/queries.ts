@@ -11,8 +11,7 @@ import {
   type ListMeta,
   type Task,
   type View,
-  type User,
-  type WorkspaceSummary,
+  type Session,
   type Comment,
   type Activity,
 } from './api.ts';
@@ -36,7 +35,7 @@ export function useWsId() {
 export const useSession = () =>
   useQuery({
     queryKey: keys.me,
-    queryFn: () => get<{ user: User; workspaces: WorkspaceSummary[] }>('/me'),
+    queryFn: () => get<Session>('/me'),
     retry: false,
   });
 

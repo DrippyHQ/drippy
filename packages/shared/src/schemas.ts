@@ -14,6 +14,22 @@ export const signupSchema = z.object({
 });
 export const loginSchema = z.object({ email: z.email(), password: z.string().min(1).max(200) });
 
+const password = z.string().min(8).max(200);
+const token = z.string().min(10).max(200);
+/** A 6-digit code from an authenticator app, or a recovery code like "k3f9-2mxq". */
+const secondFactor = z.string().trim().min(6).max(20);
+
+/** The second sign-in step for accounts with two-factor authentication. */
+export const loginTwoFactorSchema = z.object({ challenge: token, code: secondFactor });
+export const verifyEmailSchema = z.object({ token });
+export const forgotPasswordSchema = z.object({ email: z.email().max(254) });
+export const resetPasswordSchema = z.object({ token, password });
+export const updateProfileSchema = z.object({ name });
+export const changePasswordSchema = z.object({ currentPassword: z.string().min(1).max(200), newPassword: password });
+export const totpCodeSchema = z.object({ code: secondFactor });
+/** Turning two-factor off needs the password and a current code. */
+export const disableTwoFactorSchema = z.object({ password: z.string().min(1).max(200), code: secondFactor });
+
 export const createWorkspaceSchema = z.object({ name });
 export const updateWorkspaceSchema = z.object({ name });
 

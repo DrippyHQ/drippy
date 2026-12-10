@@ -5,6 +5,7 @@ import { del, post, type Folder, type List, type Tree } from '../lib/api.ts';
 import { useCan, useLiveUpdates, useSession, useTree, useWorkspace, useWsId, useWsMutation } from '../lib/queries.ts';
 import { Logo } from '../components/Logo.tsx';
 import { InlineInput } from '../components/InlineInput.tsx';
+import { VerifyEmailBanner } from './AccountPages.tsx';
 
 export function WorkspaceLayout() {
   const ws = useWsId();
@@ -20,6 +21,7 @@ export function WorkspaceLayout() {
     <div className="shell">
       <Sidebar />
       <main className="main">
+        <VerifyEmailBanner />
         <Outlet />
       </main>
     </div>
@@ -78,6 +80,9 @@ function Sidebar() {
             </Link>
             <hr />
             <div className="menu-item muted small">{session.data?.user.email}</div>
+            <Link to="/account" className="menu-item">
+              Your account
+            </Link>
             <button className="menu-item" onClick={logout}>
               Sign out
             </button>

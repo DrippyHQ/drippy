@@ -18,6 +18,9 @@ import { publish } from '../lib/realtime.ts';
 import { record } from '../data/activity.ts';
 import { requireSeat } from '../data/limits.ts';
 import { config } from '../config.ts';
+import { mailEnabled, sendMailInBackground } from '../lib/mailer.ts';
+import { inviteMail } from '../lib/emails.ts';
+import { getWorkspace } from '../data/workspaces.ts';
 
 const idParam = z.object({ id: z.uuid() });
 const INVITE_DAYS = 14;
@@ -201,7 +204,11 @@ export function memberRoutes(app: FastifyInstance) {
     });
     await publish({ workspaceId: a.workspaceId, topic: 'members' });
     const { tokenHash: _t, ...safe } = invite;
-    return { invite: safe, link: `${config.appUrl}/invite/${token}` };
+    const link = `${config.appUrl}/invite/${token}`;
+    const workspace = await getWorkspace(a.workspaceId);
+    sendMailInBackground(inviteMail(invite.email, requireUser(req).name, workspace.name, link), req.log);
+    /** emailed: false means no mail server is set up, so the link must be passed on by hand. */
+    return { invite: safe, link, emailed: mailEnabled() };
   });
 
   app.delete('/w/:ws/invites/:id', async (req) => {

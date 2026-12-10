@@ -82,6 +82,9 @@ statuses and 8 custom field types · List and Board views with filters, sort and
 comments and history · roles and permissions as data · client guests with view or edit access ·
 live updates.
 
+Accounts: email verification, password reset, and two-factor sign-in (authenticator app plus
+recovery codes) for everyone. Invites go out by email when a mail server is set up.
+
 Next: attachments (S3-compatible storage), notifications inbox, @mentions, webhooks, REST API tokens,
 CSV import and export, Google sign-in.
 

@@ -3,6 +3,8 @@ import { randomUUID } from 'node:crypto';
 import { buildServer } from '../src/server.ts';
 
 let app: FastifyInstance | undefined;
+
+export const randomIp = () => `10.${Math.floor(Math.random() * 255)}.${Math.floor(Math.random() * 255)}.${Math.floor(Math.random() * 255)}`;
 export async function getApp() {
   app ??= await buildServer({ logger: false });
   return app;
@@ -24,12 +26,19 @@ export interface Client {
 export async function signup(name = 'Test'): Promise<Client> {
   const a = await getApp();
   const email = `${name.toLowerCase()}-${randomUUID().slice(0, 8)}@example.com`;
-  const res = await a.inject({ method: 'POST', url: '/api/auth/signup', payload: { email, name, password: 'correct horse battery' } });
+  // Each test user comes from its own address, so the sign-in rate limit (per address) stays out of the way.
+  const res = await a.inject({
+    method: 'POST',
+    url: '/api/auth/signup',
+    headers: { 'x-forwarded-for': randomIp() },
+    payload: { email, name, password: 'correct horse battery' },
+  });
   if (res.statusCode !== 200) throw new Error(`signup failed: ${res.body}`);
   const cookie = res.cookies.map((c) => `${c.name}=${c.value}`).join('; ');
   const userId = res.json().user.id;
+  const ip = randomIp();
   const req = (method: string, url: string, body?: unknown) =>
-    a.inject({ method: method as 'GET', url, headers: { cookie }, ...(body !== undefined ? { payload: body as object } : {}) });
+    a.inject({ method: method as 'GET', url, headers: { cookie, 'x-forwarded-for': ip }, ...(body !== undefined ? { payload: body as object } : {}) });
   const ok = async (method: string, url: string, body?: unknown) => {
     const r = await req(method, url, body);
     if (r.statusCode >= 300) throw new Error(`${method} ${url} -> ${r.statusCode} ${r.body}`);

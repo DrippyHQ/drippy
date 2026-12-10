@@ -25,7 +25,13 @@ POSTGRES_PASSWORD=choose-a-long-random-password
 APP_URL=https://drippy.example.com
 SECURE_COOKIES=true
 PORT=3000
+SMTP_URL=smtp://user:password@smtp.example.com:587
+MAIL_FROM=Drippy <drippy@example.com>
+DRIPPY_SECRET_KEY=paste-32-or-more-random-characters-here
 ```
+
+`openssl rand -base64 33` makes a good `DRIPPY_SECRET_KEY`. Keep a copy with your backups: without
+it, nobody who turned on two-factor can sign in after a restore.
 
 ```bash
 docker compose up -d
@@ -48,6 +54,10 @@ Compose reads these from `.env`:
 | `PORT` | `3000` | Port the API publishes on the host |
 | `DB_PORT` | `5432` | Port Postgres publishes on `127.0.0.1` (local tools only) |
 | `DRIPPY_IMAGE` | `drippy:local` | Image to run; Compose builds it from the Dockerfile |
+| `SMTP_URL` | empty | Mail server, e.g. `smtp://user:pass@host:587` or `smtps://user:pass@host:465`. Empty: emails are written to the API log instead (see [Email](#email)) |
+| `MAIL_FROM` | `Drippy <drippy@localhost>` | Sender of every email |
+| `REQUIRE_EMAIL_VERIFICATION` | `true` when `SMTP_URL` is set, else `false` | New accounts must confirm their email before creating a workspace |
+| `DRIPPY_SECRET_KEY` | empty | Encrypts two-factor secrets in the database. **Set it** (32+ random characters) |
 
 The container itself understands:
 
@@ -59,6 +69,31 @@ The container itself understands:
 | `MIGRATE` | on | Set `false` to stop `api` and `worker` from migrating on start; then run the `migrate` role yourself |
 | `DB_POOL_SIZE` | `10` | Database connections per process |
 | `WEB_DIST` | `/app/web` | Built web app to serve |
+
+## Email
+
+Drippy sends four kinds of email: the link that confirms a new account's address, password reset
+links, workspace invites, and a security notice when a password or two-factor setting changes. Any
+SMTP service works (Amazon SES, Postmark, Resend, Mailgun, your own server).
+
+Without `SMTP_URL`, nothing is sent. Each email, link included, is printed in the API log
+(`docker compose logs api`), email verification is not required, and invite links are shown to the
+person who creates them. The `drippy admin` commands cover the rest:
+
+```bash
+docker compose run --rm api admin user:reset-link --email someone@example.com
+docker compose run --rm api admin user:verify-email --email someone@example.com
+```
+
+## Two-factor authentication
+
+Everyone can turn on two-factor sign-in (an authenticator app, plus ten one-time recovery codes) from
+**Your account**. If someone loses both their phone and their recovery codes, check it is really them,
+then:
+
+```bash
+docker compose run --rm api admin user:2fa-reset --email someone@example.com
+```
 
 ## Upgrade
 
@@ -105,6 +140,5 @@ docker compose logs -f api worker
 
 ## Not in v1 yet
 
-- Email: invites are links you copy and send yourself.
 - File attachments, and so no object storage in the Compose file.
 - The Drippy Console (browser-based install and upgrades) described in the founding plan.

@@ -5,6 +5,7 @@ import {
   text,
   timestamp,
   boolean,
+  integer,
   jsonb,
   date,
   index,
@@ -49,8 +50,38 @@ export const users = pgTable('users', {
   email: text('email').notNull().unique(),
   name: text('name').notNull(),
   passwordHash: text('password_hash'),
+  /** Set once the person follows the link in the verification email (or resets their password). */
+  emailVerifiedAt: timestamp('email_verified_at', { withTimezone: true }),
+  /** Sealed TOTP secret (see auth/crypto.ts). Set during setup, in use once totp_enabled_at is set. */
+  totpSecret: text('totp_secret'),
+  totpEnabledAt: timestamp('totp_enabled_at', { withTimezone: true }),
+  /** sha256 of each unused recovery code. */
+  recoveryCodes: jsonb('recovery_codes').$type<string[]>(),
   createdAt: createdAt(),
 });
+
+/**
+ * Single-use tokens sent by email or handed to the browser between two
+ * sign-in steps. Only the sha256 of the token is stored.
+ */
+export const AUTH_TOKEN_PURPOSES = ['verify_email', 'reset_password', 'login_2fa'] as const;
+export type AuthTokenPurpose = (typeof AUTH_TOKEN_PURPOSES)[number];
+
+export const authTokens = pgTable(
+  'auth_tokens',
+  {
+    id: text('id').primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    purpose: text('purpose', { enum: AUTH_TOKEN_PURPOSES }).notNull(),
+    /** Wrong codes tried against a login_2fa challenge; it stops working after 5. */
+    attempts: integer('attempts').notNull().default(0),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index('auth_tokens_user_idx').on(t.userId, t.purpose)],
+);
 
 export const sessions = pgTable(
   'sessions',

@@ -1,15 +1,16 @@
 # Data model
 
 All tables are defined in [`apps/api/src/db/schema.ts`](../apps/api/src/db/schema.ts). Ids are
-UUIDv7. Every table except the three global ones carries `workspace_id`, and every link between
+UUIDv7. Every table except the four global ones carries `workspace_id`, and every link between
 tenant tables is a composite foreign key on `(workspace_id, id)`.
 
 ## Global tables
 
 | Table | Purpose |
 | --- | --- |
-| `users` | One row per person: email (unique, lower-case), name, Argon2 password hash |
+| `users` | One row per person: email (unique, lower-case), name, Argon2 password hash, `email_verified_at`, and two-factor: `totp_secret` (sealed with `DRIPPY_SECRET_KEY`), `totp_enabled_at`, `recovery_codes` (SHA-256 of each unused code) |
 | `sessions` | Signed-in sessions. `id` is the SHA-256 of the cookie token; the token is never stored |
+| `auth_tokens` | Single-use tokens: `verify_email` (48 hours), `reset_password` (1 hour) and `login_2fa` (the 10-minute gap between password and code; dies after 5 wrong codes). `id` is the SHA-256 of the token |
 | `workspaces` | The tenant. One row per workspace |
 
 ## Access

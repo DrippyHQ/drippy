@@ -100,8 +100,9 @@ function InviteForm({ ws, tree }: { ws: string; tree: Tree | undefined }) {
   const [roleId, setRoleId] = useState('');
   const [shares, setShares] = useState<Share[]>([]);
   const [link, setLink] = useState('');
+  const [emailed, setEmailed] = useState('');
   const [error, setError] = useState('');
-  const create = useWsMutation(ws, () => post<{ link: string }>(`/w/${ws}/invites`, { email, roleId: chosen, shares }));
+  const create = useWsMutation(ws, () => post<{ link: string; emailed: boolean }>(`/w/${ws}/invites`, { email, roleId: chosen, shares }));
 
   const memberRole = roles.data?.find((r) => r.systemKey === 'member');
   const chosen = roleId || memberRole?.id || '';
@@ -113,6 +114,7 @@ function InviteForm({ ws, tree }: { ws: string; tree: Tree | undefined }) {
     try {
       const res = await create.mutateAsync(undefined);
       setLink(res.link);
+      setEmailed(res.emailed ? email : '');
       setEmail('');
       setShares([]);
     } catch (err) {
@@ -133,7 +135,7 @@ function InviteForm({ ws, tree }: { ws: string; tree: Tree | undefined }) {
           ))}
         </select>
         <button className="btn primary" disabled={isGuest && shares.length === 0}>
-          Create invite link
+          Send invite
         </button>
       </div>
       {isGuest && tree && (
@@ -145,7 +147,8 @@ function InviteForm({ ws, tree }: { ws: string; tree: Tree | undefined }) {
       {error && <p className="error">{error}</p>}
       {link && (
         <p className="invite-link">
-          Send this link to them (email delivery comes later): <code>{link}</code>{' '}
+          {emailed ? `We emailed the invite to ${emailed}. You can also send them this link:` : 'Email is not set up on this server, so send them this link yourself:'}{' '}
+          <code>{link}</code>{' '}
           <button type="button" className="btn small" onClick={() => navigator.clipboard.writeText(link)}>
             Copy
           </button>

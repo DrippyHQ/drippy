@@ -62,7 +62,8 @@ Guests are free on every plan.
 Someone with `members.manage` creates an invite for an email address and a role (and, for a
 guest role, the shares to grant). The API returns a link once; only its hash is stored. The person
 opens the link, signs up or signs in **with that email**, and accepts. Links expire after 14 days
-and work once. Email delivery is not in v1: copy the link and send it yourself.
+and work once. Drippy emails the link when the server has email set up; the person who sent the
+invite also sees it once, to pass on by hand.
 
 ## Where it is enforced
 

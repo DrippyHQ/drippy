@@ -13,6 +13,7 @@ import { ListPage } from './pages/ListPage.tsx';
 import { MembersPage } from './pages/MembersPage.tsx';
 import { RolesPage } from './pages/RolesPage.tsx';
 import { SpaceSettingsPage } from './pages/SpaceSettingsPage.tsx';
+import { AccountPage, ForgotPasswordPage, ResetPasswordPage, VerifyEmailPage } from './pages/AccountPages.tsx';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -36,6 +37,10 @@ const router = createBrowserRouter([
   { path: '/login', element: <AuthPage mode="login" /> },
   { path: '/signup', element: <AuthPage mode="signup" /> },
   { path: '/invite/:token', element: <InvitePage /> },
+  { path: '/forgot-password', element: <ForgotPasswordPage /> },
+  { path: '/reset-password/:token', element: <ResetPasswordPage /> },
+  { path: '/verify-email/:token', element: <VerifyEmailPage /> },
+  { path: '/account', element: <AccountPage /> },
   { path: '/new', element: <NewWorkspacePage /> },
   {
     path: '/w/:ws',
