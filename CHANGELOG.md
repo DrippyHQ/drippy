@@ -19,6 +19,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   guests' avatars. See [Design system](docs/design.md).
 
 ### Added
+- Time tracking: start and stop a timer on a task, or add time by hand ("1h 30m", with a day and note).
+  The task panel shows each entry and the total, List and Board rows show ◷ with the time logged, and
+  a running timer stays visible in the sidebar and phone top bar. Members only; client guests don't
+  see time. Webhook events `task.time_logged` and `task.time_removed`. No rates or billing.
 - Phone layout: a top bar with a menu button opens the sidebar as a drawer; Board columns snap one at a
   time as you swipe; the Calendar becomes an agenda of the month's days with tasks; the task panel, page
   headers and tables fit a narrow screen.

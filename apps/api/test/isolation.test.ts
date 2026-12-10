@@ -84,6 +84,13 @@ function attacks(w: string) {
     ['GET', `${w}/export`],
     ['POST', `${w}/tasks/${A.task.id}/dependencies`, { dependsOnId: A.hiddenTask.id }],
     ['DELETE', `${w}/tasks/${A.task.id}/dependencies/${A.hiddenTask.id}`],
+    ['GET', `${w}/tasks/${A.task.id}/time`],
+    ['POST', `${w}/tasks/${A.task.id}/time`, { minutes: 5 }],
+    ['POST', `${w}/tasks/${A.task.id}/timer`],
+    ['GET', `${w}/timer`],
+    ['DELETE', `${w}/timer`],
+    ['PATCH', `${w}/time/${A.timeEntry.id}`, { minutes: 1 }],
+    ['DELETE', `${w}/time/${A.timeEntry.id}`],
   ] as [string, string, unknown?][];
 }
 
@@ -97,7 +104,7 @@ describe('tenant isolation', () => {
 
   it("blocks another workspace's ids through your own workspace", async () => {
     // Skip the routes that act on the workspace itself; they are Bob's own.
-    const own = ['/tree', '/notifications', '/notifications/read', '/search?q=launch', '/export'];
+    const own = ['/tree', '/notifications', '/notifications/read', '/search?q=launch', '/export', '/timer'];
     const cross = attacks(B.w).filter(([, url]) => url !== B.w && !own.some((o) => url.endsWith(o)));
     for (const [method, url, body] of cross) {
       const res = await bob.req(method, url, body);

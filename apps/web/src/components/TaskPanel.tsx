@@ -1,4 +1,5 @@
 import { Dependencies } from './Dependencies.tsx';
+import { TimeTracking } from './TimeTracking.tsx';
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { del, patch, post, type Attachment, type ListMeta } from '../lib/api.ts';
@@ -214,6 +215,10 @@ export function TaskPanel({
       )}
 
       <Dependencies ws={ws} taskId={task.id} blockedBy={data.blockedBy} blocking={data.blocking} canEdit={canEdit} onChange={refresh} />
+
+      {me && !me.isGuest && (
+        <TimeTracking ws={ws} taskId={task.id} members={members} myId={session.data?.user.id} canManageAll={me.permissions.includes('members.manage')} />
+      )}
 
       <Attachments
         ws={ws}

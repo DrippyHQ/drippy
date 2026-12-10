@@ -407,6 +407,33 @@ export const taskDependencies = pgTable(
   ],
 );
 
+/**
+ * Time spent on a task. A running timer has started_at set and seconds null;
+ * stopping it fills in seconds. Manual entries only have spent_on and seconds.
+ * Each person has at most one running timer per workspace.
+ */
+export const timeEntries = pgTable(
+  'time_entries',
+  {
+    id: pk(),
+    workspaceId: workspaceRef(),
+    taskId: uuid('task_id').notNull(),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+    spentOn: date('spent_on').notNull(),
+    seconds: integer('seconds'),
+    startedAt: timestamp('started_at', { withTimezone: true }),
+    note: text('note').notNull().default(''),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('time_entries_task_idx').on(t.workspaceId, t.taskId),
+    uniqueIndex('time_entries_running_uq').on(t.workspaceId, t.userId).where(sql`${t.seconds} is null`),
+    wsFk('time_entries_task_fk', [t.workspaceId, t.taskId], [tasks.workspaceId, tasks.id]).onDelete('cascade'),
+    check('time_entries_seconds', sql`${t.seconds} is null or ${t.seconds} >= 0`),
+    check('time_entries_running_has_start', sql`${t.seconds} is not null or ${t.startedAt} is not null`),
+  ],
+);
+
 export const comments = pgTable(
   'comments',
   {
@@ -582,6 +609,7 @@ export const TENANT_TABLES = {
   tasks,
   taskLists,
   taskDependencies,
+  timeEntries,
   comments,
   activity,
   notifications,

@@ -84,7 +84,8 @@ export async function seedWorkspace(owner: Client, name = 'Agency') {
   const { apiToken } = await owner.post(`${w}/api-tokens`, { name: 'Seed token' });
   const { webhook } = await owner.post(`${w}/webhooks`, { url: 'http://127.0.0.1:9/drippy', events: ['task.created'] });
   const attachment = await upload(owner, `${w}/tasks/${task.id}/attachments`, 'brief.txt', 'text/plain', 'Launch brief');
-  return { workspace, w, space, folder, list, otherList, field, task, subtask, hiddenTask, comment, view: views[0], role, invite, member: members[0], attachment, apiToken, webhook };
+  const timeEntry = (await owner.post(`${w}/tasks/${task.id}/time`, { minutes: 30 })).entries[0];
+  return { workspace, w, space, folder, list, otherList, field, task, subtask, hiddenTask, comment, view: views[0], role, invite, member: members[0], attachment, apiToken, webhook, timeEntry };
 }
 
 export async function roleId(owner: Client, w: string, systemKey: string) {

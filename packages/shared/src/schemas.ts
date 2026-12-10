@@ -185,6 +185,14 @@ export const updateWebhookSchema = z.object({
 });
 
 /** Events webhooks can ask for. `<object>.<action>`, as in the activity log. */
+/** Time logged by hand: whole minutes, up to 24 hours per entry. */
+export const createTimeEntrySchema = z.object({
+  minutes: z.number().int().min(1).max(24 * 60),
+  spentOn: z.iso.date().optional(),
+  note: z.string().trim().max(500).optional(),
+});
+export const updateTimeEntrySchema = createTimeEntrySchema.partial();
+
 export const WEBHOOK_EVENTS = [
   'task.created',
   'task.updated',
@@ -200,6 +208,8 @@ export const WEBHOOK_EVENTS = [
   'task.recurred',
   'task.dependency_added',
   'task.dependency_removed',
+  'task.time_logged',
+  'task.time_removed',
   'space.created',
   'space.updated',
   'space.deleted',

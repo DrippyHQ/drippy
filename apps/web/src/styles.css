@@ -1729,3 +1729,96 @@ a.btn {
     width: auto;
   }
 }
+
+/* ---------------------------------------------------------------- time tracking */
+.time-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.timer-on {
+  color: var(--accent);
+  border-color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.time-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.time-add input:first-child {
+  width: 90px;
+}
+.time-add .error {
+  flex-basis: 100%;
+  margin: 0;
+}
+.time-entry {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line);
+}
+.time-entry:last-child {
+  border-bottom: 0;
+}
+.time-amount {
+  min-width: 56px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.timer-pill {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border: 1px solid var(--accent);
+  background: var(--accent-soft);
+  border-radius: var(--radius);
+  padding: 2px 2px 2px 8px;
+  min-width: 0;
+}
+.timer-task {
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  cursor: pointer;
+  flex: 1;
+  min-width: 0;
+  padding: 2px 0;
+}
+.timer-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  margin-right: 2px;
+  animation: timer-blink 1.6s ease-in-out infinite;
+}
+@keyframes timer-blink {
+  50% {
+    opacity: 0.25;
+  }
+}
+.time-badge {
+  color: var(--ink-3);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.mobile-bar .timer-pill {
+  max-width: 45vw;
+  font-weight: 400;
+}
+.panel-section h3 .muted {
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 400;
+  margin-left: 6px;
+}
