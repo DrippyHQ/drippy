@@ -68,6 +68,8 @@ export const users = pgTable('users', {
   /** For the 8 AM digest. */
   timeZone: text('time_zone').notNull().default('UTC'),
   digestSentAt: timestamp('digest_sent_at', { withTimezone: true }),
+  /** Storage key of the profile photo, ending in a random id and the file extension. */
+  avatarKey: text('avatar_key'),
   createdAt: createdAt(),
 });
 

@@ -8,7 +8,7 @@ tenant tables is a composite foreign key on `(workspace_id, id)`.
 
 | Table | Purpose |
 | --- | --- |
-| `users` | One row per person: email (unique, lower-case), name, Argon2 password hash, `email_verified_at`, and two-factor: `totp_secret` (sealed with `DRIPPY_SECRET_KEY`), `totp_enabled_at`, `recovery_codes` (SHA-256 of each unused code), `notify_by_email` (master switch), `email_prefs` (JSON: which notification kinds email, and `digest`), `time_zone` and `digest_sent_at` for the daily digest |
+| `users` | One row per person: email (unique, lower-case), name, Argon2 password hash, `email_verified_at`, and two-factor: `totp_secret` (sealed with `DRIPPY_SECRET_KEY`), `totp_enabled_at`, `recovery_codes` (SHA-256 of each unused code), `notify_by_email` (master switch), `email_prefs` (JSON: which notification kinds email, and `digest`), `time_zone` and `digest_sent_at` for the daily digest, `avatar_key` (profile photo in file storage, under `avatars/<user id>/`) |
 | `sessions` | Signed-in sessions. `id` is the SHA-256 of the cookie token; the token is never stored |
 | `auth_tokens` | Single-use tokens: `verify_email` (48 hours), `reset_password` (1 hour) and `login_2fa` (the 10-minute gap between password and code; dies after 5 wrong codes). `id` is the SHA-256 of the token |
 | `workspaces` | The tenant. One row per workspace |

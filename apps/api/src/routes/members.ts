@@ -19,6 +19,7 @@ import { requireSeat } from '../data/limits.ts';
 import { config } from '../config.ts';
 import { mailEnabled, sendMailInBackground } from '../lib/mailer.ts';
 import { inviteMail } from '../lib/emails.ts';
+import { avatarUrl } from '../data/avatars.ts';
 import { getWorkspace } from '../data/workspaces.ts';
 
 const idParam = z.object({ id: z.uuid() });
@@ -58,6 +59,7 @@ export function memberRoutes(app: FastifyInstance) {
         roleId: members.roleId,
         roleName: roles.name,
         kind: roles.kind,
+        avatarKey: users.avatarKey,
       })
       .from(members)
       .innerJoin(users, eq(users.id, members.userId))
@@ -65,7 +67,8 @@ export function memberRoutes(app: FastifyInstance) {
       .where(a.ws.inWs(members))
       .orderBy(users.name);
     // Guests see who they work with, but not email addresses.
-    return { members: a.isGuest ? rows.map((r) => ({ ...r, email: null })) : rows };
+    const out = rows.map(({ avatarKey, ...r }) => ({ ...r, avatarUrl: avatarUrl(r.userId, avatarKey) }));
+    return { members: a.isGuest ? out.map((r) => ({ ...r, email: null })) : out };
   });
 
   app.patch('/w/:ws/members/:id', async (req) => {

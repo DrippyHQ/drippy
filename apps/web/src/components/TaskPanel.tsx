@@ -7,9 +7,8 @@ import { del, patch, post, type Attachment, type ListMeta } from '../lib/api.ts'
 import { keys, useListMeta, useMembers, useSession, useTask, useTaskRights, useTree, useWorkspace } from '../lib/queries.ts';
 import { MentionText, MentionTextarea } from './Mentions.tsx';
 import { useCreateTask, useDeleteTask, useUpdateTask, type TaskPatch } from '../lib/taskMutations.ts';
-import { DueDate, FieldValue, PeoplePicker, PriorityPicker, RepeatPicker, StatusPill, avatarStyle } from './TaskBits.tsx';
+import { DueDate, FieldValue, PeoplePicker, PriorityPicker, RepeatPicker, StatusPill, Face } from './TaskBits.tsx';
 import { InlineInput } from './InlineInput.tsx';
-import { initials } from '../lib/viewlogic.ts';
 
 export function TaskPanel({
   ws,
@@ -237,9 +236,7 @@ export function TaskPanel({
         {comments.length === 0 && <p className="muted small">No comments yet.</p>}
         {comments.map((c) => (
           <div key={c.id} className="comment">
-            <span className="avatar" style={avatarStyle(c.authorId ?? '')}>
-              {initials(nameOf(c.authorId))}
-            </span>
+            <Face member={members.find((x) => x.userId === c.authorId)} userId={c.authorId ?? ''} name={nameOf(c.authorId)} />
             <div className="grow">
               <div className="comment-head">
                 <b>{nameOf(c.authorId)}</b>

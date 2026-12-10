@@ -99,6 +99,13 @@
       "when": 1796908652776,
       "tag": "0013_task_followers",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796908818634,
+      "tag": "0014_avatars",
+      "breakpoints": true
     }
   ]
 }

@@ -37,6 +37,7 @@ export interface User {
   email: string;
   name: string;
   emailVerified: boolean;
+  avatarUrl: string | null;
 }
 export interface Session {
   user: User;
@@ -202,6 +203,8 @@ export interface Member {
   roleId: string;
   roleName: string;
   kind: 'member' | 'guest';
+  /** The profile photo, or null for initials. */
+  avatarUrl: string | null;
 }
 export interface Role {
   id: string;

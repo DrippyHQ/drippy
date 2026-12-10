@@ -24,6 +24,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   guests' avatars. See [Design system](docs/design.md).
 
 ### Added
+- Profile photos: upload one under Your account (PNG, JPEG, WebP or GIF, up to 2 MB). It shows on
+  task rows, cards, comments and the People page, only to people who share a workspace with you.
 - Follow a task: followers hear about its comments and status changes. The creator, assignees,
   people mentioned and commenters follow automatically; a Follow button in the task panel switches it.
 - Email choices per kind of notification (assigned, mentions, comments, status changes) and a daily

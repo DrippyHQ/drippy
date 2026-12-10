@@ -40,6 +40,7 @@ import { sendMailInBackground } from '../lib/mailer.ts';
 import { resetPasswordMail, securityNoticeMail, verifyEmailMail } from '../lib/emails.ts';
 import { workspacesForUser } from '../data/workspaces.ts';
 import { emailPrefsOf } from '../data/notifications.ts';
+import { avatarUrl } from '../data/avatars.ts';
 import { googleAuthStart, googleEnabled, googleProfile, safeNext, type GoogleProfile } from '../auth/google.ts';
 import { config } from '../config.ts';
 
@@ -256,7 +257,7 @@ export function authRoutes(app: FastifyInstance) {
     const user = requireUser(req, { allowToken: true });
     const u = await loadUser(user.id);
     return {
-      user: publicUser(user),
+      user: { ...publicUser(user), avatarUrl: avatarUrl(user.id, u.avatarKey) },
       notifyByEmail: u.notifyByEmail,
       emailPrefs: emailPrefsOf(u),
       timeZone: u.timeZone,
