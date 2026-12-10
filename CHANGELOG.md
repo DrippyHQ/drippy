@@ -31,6 +31,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   and admins. `WEBHOOK_ALLOW_PRIVATE` controls private-network targets.
 - Calendar view: tasks on a month grid by due date; drag a task to another day or from the "No due
   date" tray, and add a task on a day.
+- CSV export of a List (tasks, subtasks, statuses, assignees, custom fields), safe to open in a
+  spreadsheet.
+- Import into a List from Drippy or any CSV, Asana CSV, ClickUp CSV and Trello JSON, with a preview
+  of what will be created and what could not be matched (statuses by name, people by email or name,
+  custom fields by column name, Trello checklists and Asana/ClickUp parents as subtasks). Up to 5,000
+  tasks per file. New webhook event `list.imported`.
+- Workspace data export for owners (Integrations page): the `workspace:export` format without
+  credentials, tokens, invites or webhook secrets.
 - Admin commands `user:reset-link`, `user:verify-email` and `user:2fa-reset`.
 - CI on GitHub Actions: type check, tests against Postgres 18, and the web build.
 - Documentation in `docs/`: self-hosting, development, architecture, data model, permissions and

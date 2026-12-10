@@ -428,6 +428,30 @@ code {
   gap: 6px;
   margin-bottom: 4px;
 }
+.page-head .head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.head-actions {
+  display: flex;
+  gap: 6px;
+}
+a.btn {
+  text-decoration: none;
+}
+.modal select,
+.modal input[type='file'] {
+  display: block;
+  margin: 6px 0 10px;
+}
+.import-preview {
+  background: var(--accent-soft);
+  border-radius: 8px;
+  padding: 4px 12px;
+  margin: 10px 0;
+}
 .view-tabs {
   display: flex;
   gap: 2px;

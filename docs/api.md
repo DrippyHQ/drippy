@@ -134,6 +134,33 @@ Rules:
 
 `GET /w/:ws/tasks/:id` lists the task's `attachments`.
 
+## Import and export
+
+| Method | Path | Body | Permission |
+| --- | --- | --- | --- |
+| GET | `/w/:ws/lists/:id/export.csv` | — | Can see the List (guests too). CSV with a byte order mark: `ID, Parent ID, Title, Description, Status, Priority, Due Date, Assignees, Assignee Emails, Created At`, then one column per custom field. Parents come first, each followed by its subtasks. Cells starting with `= + - @` are prefixed with `'` so spreadsheets don't run them |
+| POST | `/w/:ws/lists/:id/import` | `{ format: 'csv' \| 'asana' \| 'clickup' \| 'trello', content, dryRun? }` (up to 15 MB of text) | Members with `tasks.create` who can see the List; not guests. Returns `{ created, summary }`, or with `dryRun: true` `{ dryRun, summary, sample }` and nothing is written |
+| GET | `/w/:ws/export` | — | `workspace.manage` (owners). The workspace as JSON in the `workspace:export` format, without password hashes, API tokens, webhook deliveries, invites or webhook secrets |
+
+How an import reads the file:
+
+- **Columns** (CSV, Asana, ClickUp): title from `Title`, `Name` or `Task Name`; description from
+  `Description`, `Notes` or `Task Content`; status from `Status` or `Section/Column`; `Priority`
+  (`urgent/high/normal/low` or `1`–`4`); `Due Date` (ISO dates, Unix seconds or milliseconds);
+  assignees from `Assignee Emails`, `Assignee Email`, `Assignees` or `Assignee`; parent from
+  `Parent ID` or Asana's `Parent task` (a title). Any column named like one of the List's custom
+  fields fills that field (dropdown and label options by their label).
+- **Trello** JSON board exports: cards become tasks (archived cards are skipped), the Trello list's
+  name is the status, checklist items become subtasks, and members are matched by full name.
+- **Statuses** match by name, ignoring case. Unknown names go to the List's first open status, or its
+  first done status when the source marked the task finished. **People** match by email or name;
+  anyone else is left unassigned. Both are listed in `summary.unmatchedStatuses` and
+  `summary.unmatchedPeople`.
+- Subtasks are one level deep. When the Subtasks Drip is off they come in as ordinary tasks
+  (`summary.subtasksFlattened`).
+- At most 5,000 tasks per import, written in one transaction, with one `list.imported` activity entry
+  and webhook event.
+
 ## Comments
 
 | Method | Path | Body | Permission |
@@ -220,7 +247,7 @@ workspace. Only its SHA-256 is stored.
 **Events** are named `<object>.<action>`, the same as the task history: `task.created`, `task.updated`,
 `task.moved`, `task.deleted`, `task.linked`, `task.unlinked`, `task.commented`, `task.comment_edited`,
 `task.comment_deleted`, `task.attached`, `task.detached`, `space.*`, `folder.*`, `list.*`, `field.*`,
-`view.*` (`created`, `updated`, `deleted`), `space.drips_changed`, `list.statuses_reset`,
+`view.*` (`created`, `updated`, `deleted`), `space.drips_changed`, `list.statuses_reset`, `list.imported`,
 `member.role_changed`, `member.shares_changed`, `member.removed`. The full list is `WEBHOOK_EVENTS` in
 [`packages/shared/src/schemas.ts`](../packages/shared/src/schemas.ts). Leave `events` empty for all of them.
 

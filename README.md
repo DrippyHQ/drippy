@@ -94,8 +94,10 @@ Files: attach files to tasks, stored on a volume or in any S3-compatible bucket.
 Integrations: a REST API with personal API tokens, and signed webhooks with retries, for n8n, Make,
 Zapier or your own code.
 
-Next: CSV import
-and export, Google sign-in.
+Moving in and out: CSV export of any List, import from CSV, Asana, ClickUp and Trello, and a full
+workspace export for owners.
+
+Next: Google sign-in.
 
 ## License
 

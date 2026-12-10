@@ -9,6 +9,7 @@ import { BoardView } from '../components/BoardView.tsx';
 import { CalendarView } from '../components/CalendarView.tsx';
 import { TaskPanel } from '../components/TaskPanel.tsx';
 import { FilterBar } from '../components/FilterBar.tsx';
+import { ImportDialog } from '../components/ImportDialog.tsx';
 
 export function ListPage() {
   const ws = useWsId();
@@ -21,6 +22,7 @@ export function ListPage() {
   const members = useMembers(ws);
   const tree = useTree(ws);
   const [adding, setAdding] = useState(false);
+  const [importing, setImporting] = useState(false);
   /** Unsaved changes to the current view's filters, sort and grouping. */
   const [draft, setDraft] = useState<Record<string, ViewConfig>>({});
 
@@ -66,8 +68,21 @@ export function ListPage() {
           <span className="space-dot" style={{ background: space.color }} /> {space.name}
           {folder && <> / {folder.name}</>}
         </div>
-        <h1>{meta.data.list.name}</h1>
+        <div className="head-row">
+          <h1>{meta.data.list.name}</h1>
+          <div className="head-actions">
+            <a className="btn small ghost" href={`/api/w/${ws}/lists/${listId}/export.csv`} download>
+              Export CSV
+            </a>
+            {can('tasks.create') && (
+              <button className="btn small ghost" onClick={() => setImporting(true)}>
+                Import
+              </button>
+            )}
+          </div>
+        </div>
       </header>
+      {importing && <ImportDialog ws={ws} listId={listId} onClose={() => setImporting(false)} />}
 
       <div className="view-tabs">
         {views.data.map((v) => (

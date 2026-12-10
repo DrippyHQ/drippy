@@ -198,6 +198,7 @@ export const WEBHOOK_EVENTS = [
   'folder.deleted',
   'list.created',
   'list.updated',
+  'list.imported',
   'list.deleted',
   'list.statuses_reset',
   'field.created',
