@@ -40,6 +40,9 @@ export interface Session {
   user: User;
   notifyByEmail: boolean;
   twoFactor: { enabled: boolean; recoveryCodesLeft: number };
+  /** false for accounts made with Google that have not set a password. */
+  hasPassword: boolean;
+  googleLinked: boolean;
   requireEmailVerification: boolean;
   workspaces: WorkspaceSummary[];
 }

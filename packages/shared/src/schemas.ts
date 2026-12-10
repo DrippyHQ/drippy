@@ -24,10 +24,11 @@ export const verifyEmailSchema = z.object({ token });
 export const forgotPasswordSchema = z.object({ email: z.email().max(254) });
 export const resetPasswordSchema = z.object({ token, password });
 export const updateProfileSchema = z.object({ name: name.optional(), notifyByEmail: z.boolean().optional() });
-export const changePasswordSchema = z.object({ currentPassword: z.string().min(1).max(200), newPassword: password });
+/** currentPassword may be left out only by accounts that have none yet (Google sign-in). */
+export const changePasswordSchema = z.object({ currentPassword: z.string().max(200).optional(), newPassword: password });
 export const totpCodeSchema = z.object({ code: secondFactor });
 /** Turning two-factor off needs the password and a current code. */
-export const disableTwoFactorSchema = z.object({ password: z.string().min(1).max(200), code: secondFactor });
+export const disableTwoFactorSchema = z.object({ password: z.string().max(200).optional(), code: secondFactor });
 
 export const createWorkspaceSchema = z.object({ name });
 export const updateWorkspaceSchema = z.object({ name });

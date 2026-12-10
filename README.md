@@ -97,7 +97,7 @@ Zapier or your own code.
 Moving in and out: CSV export of any List, import from CSV, Asana, ClickUp and Trello, and a full
 workspace export for owners.
 
-Next: Google sign-in.
+Sign-in: email and password, or Google when the server sets up an OAuth client.
 
 ## License
 

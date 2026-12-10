@@ -212,6 +212,19 @@ code {
   flex-direction: column;
   gap: 12px;
 }
+.auth-or {
+  text-align: center;
+}
+.google-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-decoration: none;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--ink);
+}
 .auth-card label {
   display: flex;
   flex-direction: column;

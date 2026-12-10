@@ -44,6 +44,11 @@ export const config = {
     },
     maxUploadMb: Number(env('MAX_UPLOAD_MB', '25')),
   },
+  /** Sign in with Google: an OAuth client from Google Cloud Console. Off unless both are set. */
+  google: {
+    clientId: process.env.GOOGLE_CLIENT_ID || '',
+    clientSecret: process.env.GOOGLE_CLIENT_SECRET || '',
+  },
   webhooks: {
     /**
      * Whether webhooks may point at private and local addresses (10.x,

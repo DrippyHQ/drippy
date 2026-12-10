@@ -18,6 +18,9 @@ x-drippy: &drippy
     REQUIRE_EMAIL_VERIFICATION: ${REQUIRE_EMAIL_VERIFICATION:-}
     # Encrypts two-factor secrets at rest. 32+ random characters; keep it with your backups.
     DRIPPY_SECRET_KEY: ${DRIPPY_SECRET_KEY:-}
+    # Sign in with Google (optional). Redirect URI: <APP_URL>/api/auth/google/callback
+    GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+    GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
     # Attachments. Without S3_BUCKET they go to the "files" volume.
     MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-25}
     S3_BUCKET: ${S3_BUCKET:-}
