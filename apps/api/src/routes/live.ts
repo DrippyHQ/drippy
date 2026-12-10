@@ -18,7 +18,9 @@ export function liveRoutes(app: FastifyInstance) {
     }
     const off = onChange((ev) => {
       if (ev.workspaceId !== a.workspaceId) return;
-      const out = a.isGuest ? { topic: ev.topic } : ev;
+      // Inbox events go only to the people they are for.
+      if (ev.topic === 'notifications' && !ev.userIds?.includes(a.userId)) return;
+      const out = a.isGuest || ev.topic === 'notifications' ? { topic: ev.topic } : ev;
       if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(out));
     });
     const ping = setInterval(() => socket.readyState === socket.OPEN && socket.ping(), 30_000);

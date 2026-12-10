@@ -23,7 +23,7 @@ export const loginTwoFactorSchema = z.object({ challenge: token, code: secondFac
 export const verifyEmailSchema = z.object({ token });
 export const forgotPasswordSchema = z.object({ email: z.email().max(254) });
 export const resetPasswordSchema = z.object({ token, password });
-export const updateProfileSchema = z.object({ name });
+export const updateProfileSchema = z.object({ name: name.optional(), notifyByEmail: z.boolean().optional() });
 export const changePasswordSchema = z.object({ currentPassword: z.string().min(1).max(200), newPassword: password });
 export const totpCodeSchema = z.object({ code: secondFactor });
 /** Turning two-factor off needs the password and a current code. */
@@ -141,3 +141,18 @@ export const createInviteSchema = z.object({
 });
 export const updateMemberSchema = z.object({ roleId: id });
 export const putGuestSharesSchema = z.object({ shares: z.array(guestShareSchema).max(100) });
+
+/**
+ * A mention in a comment or task description: @[Name](user-id). The name is
+ * only for reading the raw text; the id decides who is notified.
+ */
+export const MENTION_PATTERN = '@\\[([^\\]\\n]{1,120})\\]\\(([0-9a-fA-F-]{36})\\)';
+
+export const markNotificationsReadSchema = z.object({ ids: z.array(id).max(200).optional() });
+export const notificationQuerySchema = z.object({
+  unread: z.enum(['true', 'false']).optional(),
+  before: z.iso.datetime({ offset: true }).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+
+export const searchQuerySchema = z.object({ q: z.string().trim().min(1).max(200) });

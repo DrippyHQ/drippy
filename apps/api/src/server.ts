@@ -19,6 +19,7 @@ import { commentRoutes } from './routes/comments.ts';
 import { viewRoutes } from './routes/views.ts';
 import { memberRoutes } from './routes/members.ts';
 import { liveRoutes } from './routes/live.ts';
+import { inboxRoutes } from './routes/inbox.ts';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -92,6 +93,7 @@ export async function buildServer(opts: { logger?: boolean } = {}) {
       commentRoutes(api);
       viewRoutes(api);
       memberRoutes(api);
+      inboxRoutes(api);
       liveRoutes(api);
     },
     { prefix: '/api' },

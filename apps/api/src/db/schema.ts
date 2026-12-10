@@ -57,6 +57,8 @@ export const users = pgTable('users', {
   totpEnabledAt: timestamp('totp_enabled_at', { withTimezone: true }),
   /** sha256 of each unused recovery code. */
   recoveryCodes: jsonb('recovery_codes').$type<string[]>(),
+  /** Email me when I'm mentioned or assigned. The in-app inbox always gets them. */
+  notifyByEmail: boolean('notify_by_email').notNull().default(true),
   createdAt: createdAt(),
 });
 
@@ -411,6 +413,33 @@ export const activity = pgTable(
   (t) => [index('activity_object_idx').on(t.workspaceId, t.objectType, t.objectId)],
 );
 
+export const NOTIFICATION_KINDS = ['assigned', 'mentioned', 'commented', 'status_changed'] as const;
+export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
+
+/** One person's inbox. Rows go when their task does. */
+export const notifications = pgTable(
+  'notifications',
+  {
+    id: pk(),
+    workspaceId: workspaceRef(),
+    /** Who it is for. */
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    actorId: uuid('actor_id').references(() => users.id, { onDelete: 'set null' }),
+    taskId: uuid('task_id').notNull(),
+    kind: text('kind', { enum: NOTIFICATION_KINDS }).notNull(),
+    /** Small details for the inbox line, e.g. { commentId } or { statusName }. */
+    data: jsonb('data').$type<Record<string, unknown>>().notNull().default({}),
+    readAt: timestamp('read_at', { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('notifications_user_idx').on(t.workspaceId, t.userId, t.createdAt),
+    wsFk('notifications_task_fk', [t.workspaceId, t.taskId], [tasks.workspaceId, tasks.id]).onDelete('cascade'),
+  ],
+);
+
 /** Every table that holds one workspace's data. Used by the isolation tests. */
 export const TENANT_TABLES = {
   roles,
@@ -428,4 +457,5 @@ export const TENANT_TABLES = {
   taskLists,
   comments,
   activity,
+  notifications,
 } as const;

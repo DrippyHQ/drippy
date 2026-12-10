@@ -7,6 +7,7 @@ import { comments } from '../db/schema.ts';
 import { forbidden, notFound } from '../lib/errors.ts';
 import { record } from '../data/activity.ts';
 import { loadTask } from './tasks.ts';
+import { mentionedUserIds, notify } from '../data/notifications.ts';
 
 const idParam = z.object({ id: z.uuid() });
 
@@ -19,6 +20,11 @@ export function commentRoutes(app: FastifyInstance) {
     const { body } = parse(createCommentSchema, req.body);
     const comment = await a.ws.insert(comments, { taskId: task.id, authorId: a.userId, body });
     await record(a, { objectType: 'task', objectId: task.id, action: 'commented', change: { commentId: comment.id } }, 'comment');
+    // Mentioned people first; then the task's assignees and creator hear about the comment.
+    await notify(a, task, [
+      { kind: 'mentioned', userIds: mentionedUserIds(body), data: { commentId: comment.id } },
+      { kind: 'commented', userIds: [...task.assigneeIds, ...(task.createdBy ? [task.createdBy] : [])], data: { commentId: comment.id } },
+    ]);
     return { comment };
   });
 
@@ -32,6 +38,9 @@ export function commentRoutes(app: FastifyInstance) {
     await loadTask(a, existing.taskId);
     if (existing.authorId !== a.userId) throw forbidden('Only the author can edit a comment');
     const [comment] = await a.ws.update(comments, and(eq(comments.id, id))!, { body, editedAt: new Date() });
+    const task = await loadTask(a, existing.taskId);
+    const added = mentionedUserIds(body).filter((u) => !mentionedUserIds(existing.body).includes(u));
+    await notify(a, task, [{ kind: 'mentioned', userIds: added, data: { commentId: id } }]);
     await record(a, { objectType: 'task', objectId: existing.taskId, action: 'comment_edited', change: { commentId: id } }, 'comment');
     return { comment };
   });

@@ -15,6 +15,7 @@ import { between, atEnd } from '../lib/position.ts';
 import { badRequest, forbidden, notFound } from '../lib/errors.ts';
 import { listMeta, remapTaskStatuses } from '../data/meta.ts';
 import { record } from '../data/activity.ts';
+import { mentionedUserIds, notify } from '../data/notifications.ts';
 import type { Access } from '../data/access.ts';
 import type { Scoped } from '../data/scoped.ts';
 
@@ -170,6 +171,10 @@ export function taskRoutes(app: FastifyInstance) {
       createdBy: a.userId,
     });
     await record(a, { objectType: 'task', objectId: task.id, action: 'created', change: { title: task.title } }, 'task');
+    await notify(a, task, [
+      { kind: 'mentioned', userIds: mentionedUserIds(task.description) },
+      { kind: 'assigned', userIds: task.assigneeIds },
+    ]);
     return { task };
   });
 
@@ -229,6 +234,20 @@ export function taskRoutes(app: FastifyInstance) {
       // Subtasks may now carry statuses from the old List.
       await remapTaskStatuses(a.ws, [listId]);
     }
+    const newlyMentioned = body.description !== undefined ? mentionedUserIds(body.description).filter((u) => !mentionedUserIds(task.description).includes(u)) : [];
+    const newlyAssigned = body.assigneeIds ? updated.assigneeIds.filter((u) => !task.assigneeIds.includes(u)) : [];
+    const statusChanged = updated.statusId !== task.statusId && body.statusId !== undefined;
+    await notify(a, updated, [
+      { kind: 'mentioned', userIds: newlyMentioned },
+      { kind: 'assigned', userIds: newlyAssigned },
+      ...(statusChanged
+        ? [{
+            kind: 'status_changed' as const,
+            userIds: [...updated.assigneeIds, ...(updated.createdBy ? [updated.createdBy] : [])],
+            data: { statusName: meta.statuses.find((s) => s.id === updated.statusId)?.name },
+          }]
+        : []),
+    ]);
     if (Object.keys(change).length) {
       await record(a, { objectType: 'task', objectId: id, action: 'updated', change }, 'task');
     } else {

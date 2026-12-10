@@ -12,6 +12,7 @@ import {
   type Task,
   type View,
   type Session,
+  type Notification,
   type Comment,
   type Activity,
 } from './api.ts';
@@ -26,6 +27,7 @@ export const keys = {
   tasks: (ws: string, list: string) => ['ws', ws, 'tasks', list] as const,
   task: (ws: string, id: string) => ['ws', ws, 'task', id] as const,
   views: (ws: string, list: string) => ['ws', ws, 'views', list] as const,
+  notifications: (ws: string) => ['ws', ws, 'notifications'] as const,
 };
 
 export function useWsId() {
@@ -72,6 +74,12 @@ export const useTask = (ws: string, id: string) =>
       get<{ task: Task; subtasks: Task[]; comments: Comment[]; activity: Activity[]; alsoInListIds: string[] }>(`/w/${ws}/tasks/${id}`),
   });
 
+export const useNotifications = (ws: string) =>
+  useQuery({
+    queryKey: keys.notifications(ws),
+    queryFn: () => get<{ notifications: Notification[]; unread: number }>(`/w/${ws}/notifications`),
+  });
+
 export const useViews = (ws: string, list: string) =>
   useQuery({ queryKey: keys.views(ws, list), queryFn: () => get<{ views: View[] }>(`/w/${ws}/lists/${list}/views`).then((r) => r.views) });
 
@@ -106,6 +114,9 @@ export function useLiveUpdates(ws: string) {
             break;
           case 'views':
             qc.invalidateQueries({ queryKey: [...prefix, 'views'] });
+            break;
+          case 'notifications':
+            qc.invalidateQueries({ queryKey: [...prefix, 'notifications'] });
             break;
           default:
             qc.invalidateQueries({ queryKey: prefix });
