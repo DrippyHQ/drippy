@@ -50,6 +50,8 @@ export const users = pgTable('users', {
   email: text('email').notNull().unique(),
   name: text('name').notNull(),
   passwordHash: text('password_hash'),
+  /** Google account id (OpenID `sub`) once the person signs in with Google. */
+  googleSub: text('google_sub').unique(),
   /** Set once the person follows the link in the verification email (or resets their password). */
   emailVerifiedAt: timestamp('email_verified_at', { withTimezone: true }),
   /** Sealed TOTP secret (see auth/crypto.ts). Set during setup, in use once totp_enabled_at is set. */

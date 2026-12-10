@@ -6,6 +6,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Sign in with Google (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`): links to the account with the same
+  email or creates one without a password; two-factor still applies. Accounts made this way can set a
+  password under Your account.
 - View-only guest shares: guests can now be given "Can view", "Can view and comment" or "Can edit
   tasks" per Space, Folder or List. Existing shares keep commenting.
 - Email over SMTP (`SMTP_URL`, `MAIL_FROM`). Without a mail server, emails and their links are written to

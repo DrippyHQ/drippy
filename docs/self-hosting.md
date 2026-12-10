@@ -58,6 +58,7 @@ Compose reads these from `.env`:
 | `MAIL_FROM` | `Drippy <drippy@localhost>` | Sender of every email |
 | `REQUIRE_EMAIL_VERIFICATION` | `true` when `SMTP_URL` is set, else `false` | New accounts must confirm their email before creating a workspace |
 | `DRIPPY_SECRET_KEY` | empty | Encrypts two-factor secrets in the database. **Set it** (32+ random characters) |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | empty | Turns on "Continue with Google" (see [Sign in with Google](#sign-in-with-google)) |
 | `MAX_UPLOAD_MB` | `25` | Largest attachment, in MB |
 | `WEBHOOK_ALLOW_PRIVATE` | `true` | Let webhooks call private and local addresses (an n8n on the same network). Set `false` on a server shared by several organisations |
 | `S3_BUCKET` | empty | Store attachments in this S3-compatible bucket instead of the `files` volume (see [Files](#files)) |
@@ -99,6 +100,22 @@ then:
 ```bash
 docker compose run --rm api admin user:2fa-reset --email someone@example.com
 ```
+
+## Sign in with Google
+
+Optional. In [Google Cloud Console](https://console.cloud.google.com/apis/credentials):
+
+1. Set up the OAuth consent screen (External, app name "Drippy" or yours, scopes `openid`, `email`,
+   `profile`).
+2. Create credentials › OAuth client ID › Web application, with the authorised redirect URI
+   `<APP_URL>/api/auth/google/callback` (for example `https://work.example.com/api/auth/google/callback`).
+3. Put the client ID and secret in `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` and restart.
+
+The sign-in and sign-up pages then show **Continue with Google**. A Google sign-in uses the account
+with the same email (linking it), or creates one with no password; people can add a password later
+under **Your account**. Two-factor still applies. If an account with that email was never confirmed,
+Google's confirmation wins: its password is removed and its sessions end, so nobody can hold an
+address they don't own.
 
 ## Files
 

@@ -183,7 +183,7 @@ export async function exportWorkspace(workspaceId: string, opts: { withCredentia
     const ids = await referencedUserIds(client, workspaceId);
     // Two-factor secrets never travel: they are sealed with this server's key. People turn it on again after a move.
     const cols = opts.withCredentials
-      ? 'id, email, name, password_hash, email_verified_at, created_at'
+      ? 'id, email, name, password_hash, google_sub, email_verified_at, created_at'
       : 'id, email, name, email_verified_at, created_at';
     const userRows = await one(
       `select coalesce(json_agg(t), '[]'::json) as j from (select ${cols} from users where id = any($1::uuid[])) t`,

@@ -99,6 +99,10 @@ Postgres row-level security is a planned second guard, not part of v1.
   codes. The secret is sealed with AES-256-GCM under `DRIPPY_SECRET_KEY` (`src/auth/crypto.ts`).
   Turning it on, changing the password and resetting it sign out other sessions, and send a security
   notice by email.
+- **Google sign-in** (`src/auth/google.ts`) is the OpenID Connect code flow with PKCE, done entirely
+  by the server: state and verifier sit in a short-lived cookie scoped to `/api/auth/google`, the
+  code is traded for an access token, and the userinfo endpoint names the account (`users.google_sub`).
+  No Google library is needed.
 
 ## Files
 

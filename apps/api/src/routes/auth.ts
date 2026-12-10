@@ -39,6 +39,7 @@ import { HttpError, badRequest } from '../lib/errors.ts';
 import { sendMailInBackground } from '../lib/mailer.ts';
 import { resetPasswordMail, securityNoticeMail, verifyEmailMail } from '../lib/emails.ts';
 import { workspacesForUser } from '../data/workspaces.ts';
+import { googleAuthStart, googleEnabled, googleProfile, safeNext, type GoogleProfile } from '../auth/google.ts';
 import { config } from '../config.ts';
 
 /** Sign-in, sign-up and anything that guesses a secret: 10 tries a minute per address. */
@@ -69,7 +70,84 @@ async function loadUser(id: string) {
   return u;
 }
 
+const OAUTH_COOKIE = 'drippy_oauth';
+
+/**
+ * The account a Google sign-in belongs to: the one already linked, else the
+ * one with the same email (linked now), else a new one. Google has confirmed
+ * the address, so it counts as verified. An unverified account found by email
+ * may have been registered by someone else, so its password and sessions go.
+ */
+async function userForGoogle(p: GoogleProfile) {
+  const [linked] = await db.select().from(users).where(eq(users.googleSub, p.sub));
+  if (linked) return linked;
+  const [byEmail] = await db.select().from(users).where(eq(users.email, p.email));
+  if (byEmail) {
+    const unverified = !byEmail.emailVerifiedAt;
+    const [u] = await db
+      .update(users)
+      .set({ googleSub: p.sub, emailVerifiedAt: byEmail.emailVerifiedAt ?? new Date(), ...(unverified ? { passwordHash: null } : {}) })
+      .where(eq(users.id, byEmail.id))
+      .returning();
+    if (unverified) await deleteUserSessions(byEmail.id);
+    return u!;
+  }
+  const [u] = await db.insert(users).values({ email: p.email, name: p.name, googleSub: p.sub, emailVerifiedAt: new Date() }).returning();
+  return u!;
+}
+
 export function authRoutes(app: FastifyInstance) {
+  /** Which sign-in methods this server offers, for the sign-in page. */
+  app.get('/auth/providers', async () => ({ google: googleEnabled() }));
+
+  /** Starts "Continue with Google". `next` is where to land afterwards. */
+  app.get('/auth/google', limited, async (req, reply) => {
+    if (!googleEnabled()) return reply.redirect('/login?error=google_off');
+    const { state, verifier, url } = googleAuthStart();
+    const next = safeNext((req.query as { next?: unknown }).next);
+    reply.setCookie(OAUTH_COOKIE, JSON.stringify({ state, verifier, next }), {
+      path: '/api/auth/google',
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: config.secureCookies,
+      maxAge: 600,
+    });
+    return reply.redirect(url);
+  });
+
+  app.get('/auth/google/callback', limited, async (req, reply) => {
+    const q = req.query as { code?: string; state?: string; error?: string };
+    let saved: { state?: string; verifier?: string; next?: string } = {};
+    try {
+      saved = JSON.parse(req.cookies[OAUTH_COOKIE] ?? '{}');
+    } catch {
+      // treated as missing below
+    }
+    reply.clearCookie(OAUTH_COOKIE, { path: '/api/auth/google' });
+    const fail = (why: string) => reply.redirect(`/login?error=${why}`);
+    if (!googleEnabled()) return fail('google_off');
+    if (q.error) return fail('google_cancelled');
+    if (!q.code || !q.state || !saved.state || q.state !== saved.state || !saved.verifier) return fail('google');
+    let profile: GoogleProfile;
+    try {
+      profile = await googleProfile(q.code, saved.verifier);
+    } catch (err) {
+      req.log.warn({ err }, 'Google sign-in failed');
+      return fail('google');
+    }
+    if (!profile.emailVerified) return fail('google_unverified');
+    const user = await userForGoogle(profile);
+    const next = safeNext(saved.next);
+    // Two-factor still applies: the sign-in page asks for the code.
+    if (twoFactorOn(user)) {
+      const challenge = await createAuthToken(user.id, 'login_2fa');
+      return reply.redirect(`/login?challenge=${encodeURIComponent(challenge)}&next=${encodeURIComponent(next)}`);
+    }
+    await startSession(reply, user.id);
+    return reply.redirect(next);
+  });
+
+
   // ------------------------------------------------------------ sign-up and sign-in
 
   app.post('/auth/signup', limited, async (req, reply) => {
@@ -180,6 +258,8 @@ export function authRoutes(app: FastifyInstance) {
       user: publicUser(user),
       notifyByEmail: u.notifyByEmail,
       twoFactor: await twoFactorStatus(user.id),
+      hasPassword: !!u.passwordHash,
+      googleLinked: !!u.googleSub,
       requireEmailVerification: config.requireEmailVerification,
       // An API token only knows its own workspace.
       workspaces: (await workspacesForUser(user.id)).filter((w) => !req.tokenWorkspaceId || w.id === req.tokenWorkspaceId),
@@ -199,7 +279,8 @@ export function authRoutes(app: FastifyInstance) {
     const user = requireUser(req);
     const { currentPassword, newPassword } = parse(changePasswordSchema, req.body);
     const u = await loadUser(user.id);
-    if (!u.passwordHash || !(await verifyPassword(u.passwordHash, currentPassword)))
+    // Accounts made with Google have no password to check until they set one.
+    if (u.passwordHash && !(await verifyPassword(u.passwordHash, currentPassword ?? '')))
       throw new HttpError(400, 'Your current password is wrong', 'bad_credentials');
     await db.update(users).set({ passwordHash: await hashPassword(newPassword) }).where(eq(users.id, user.id));
     await deleteUserSessions(user.id, user.sessionId);
@@ -228,7 +309,7 @@ export function authRoutes(app: FastifyInstance) {
     const { password, code } = parse(disableTwoFactorSchema, req.body);
     const u = await loadUser(user.id);
     if (!twoFactorOn(u)) throw badRequest('Two-factor authentication is not on');
-    if (!u.passwordHash || !(await verifyPassword(u.passwordHash, password)))
+    if (u.passwordHash && !(await verifyPassword(u.passwordHash, password ?? '')))
       throw new HttpError(400, 'Your password is wrong', 'bad_credentials');
     await requireSecondFactor(user.id, code);
     await disableTwoFactor(user.id);

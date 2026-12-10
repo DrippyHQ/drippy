@@ -41,18 +41,20 @@ curl -H "Authorization: Bearer drp_…" https://drippy.example.com/api/w/<worksp
 | POST | `/auth/signup` | `{ email, password (8+), name }` | Creates the user, signs in and emails a confirmation link |
 | POST | `/auth/login` | `{ email, password }` | Signs in and returns `{ user }`. With two-factor on, returns `{ twoFactorRequired: true, challenge }` and no session |
 | POST | `/auth/login/2fa` | `{ challenge, code }` | Second step: a 6-digit app code or a recovery code. The challenge lasts 10 minutes and dies after 5 wrong codes (`401`, `code: challenge_expired`) |
+| GET | `/auth/providers` | — | `{ google }`: whether "Continue with Google" is set up |
+| GET | `/auth/google?next=/path` | — | Browser navigation, not fetch: redirects to Google. Back at `/auth/google/callback`, it signs in (linking or creating the account) and redirects to `next` (same-site paths only), or to `/login?challenge=…&next=…` when two-factor is on, or to `/login?error=google…` on failure |
 | POST | `/auth/logout` | — | |
 | POST | `/auth/verify-email` | `{ token }` | Confirms the email address from the emailed link (`/verify-email/<token>`, 48 hours, single use) |
 | POST | `/auth/verify-email/resend` | — | Signed in. Sends a new link |
 | POST | `/auth/password/forgot` | `{ email }` | Emails a reset link (`/reset-password/<token>`, 1 hour) if the account exists. Always `{ ok: true }` |
 | POST | `/auth/password/reset` | `{ token, password }` | Sets the password, confirms the email, signs the account out everywhere. Two-factor stays on |
-| GET | `/me` | — | `{ user: { id, email, name, emailVerified }, notifyByEmail, twoFactor: { enabled, recoveryCodesLeft }, requireEmailVerification, workspaces: [{ id, name, roleName, roleKind }] }` |
+| GET | `/me` | — | `{ user: { id, email, name, emailVerified }, notifyByEmail, twoFactor: { enabled, recoveryCodesLeft }, hasPassword, googleLinked, requireEmailVerification, workspaces: [{ id, name, roleName, roleKind }] }` |
 | PATCH | `/me` | `{ name?, notifyByEmail? }` | `notifyByEmail` turns off the emails for assignments and mentions; the Inbox still gets them |
-| POST | `/me/password` | `{ currentPassword, newPassword }` | Signs out every other session |
+| POST | `/me/password` | `{ currentPassword, newPassword }` | Signs out every other session. Accounts without a password (made with Google) leave out `currentPassword` to set their first one |
 | POST | `/me/2fa/setup` | — | `{ secret, otpauthUri }` for the authenticator app. Nothing changes until `enable` |
 | POST | `/me/2fa/enable` | `{ code }` | Turns two-factor on; returns `{ recoveryCodes }` (ten, shown once). Signs out every other session |
 | POST | `/me/2fa/recovery-codes` | `{ code }` | Ten new recovery codes replace the old ones |
-| POST | `/me/2fa/disable` | `{ password, code }` | |
+| POST | `/me/2fa/disable` | `{ password, code }` | `password` is left out by accounts without one |
 
 When the server requires email verification (`requireEmailVerification` in `/me`), creating a
 workspace fails with `403`, `code: email_unverified` until the address is confirmed. Accepting an

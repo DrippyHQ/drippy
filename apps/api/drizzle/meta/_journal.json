@@ -57,6 +57,13 @@
       "when": 1796875585415,
       "tag": "0007_guest_comment_access",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796875764083,
+      "tag": "0008_google_sign_in",
+      "breakpoints": true
     }
   ]
 }

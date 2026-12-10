@@ -182,8 +182,14 @@ export function AccountPage() {
         <p className="muted">{session.data.user.email}</p>
         <ProfileForm name={session.data.user.name} />
         <EmailSettings on={session.data.notifyByEmail} />
-        <PasswordForm />
-        <TwoFactor enabled={session.data.twoFactor.enabled} left={session.data.twoFactor.recoveryCodesLeft} />
+        {session.data.googleLinked && (
+          <div className="card-box">
+            <h2>Google</h2>
+            <p className="muted small">You can sign in with your Google account ({session.data.user.email}).</p>
+          </div>
+        )}
+        <PasswordForm hasPassword={session.data.hasPassword} />
+        <TwoFactor enabled={session.data.twoFactor.enabled} left={session.data.twoFactor.recoveryCodesLeft} hasPassword={session.data.hasPassword} />
       </div>
     </div>
   );
@@ -230,27 +236,33 @@ function EmailSettings({ on }: { on: boolean }) {
   );
 }
 
-function PasswordForm() {
+function PasswordForm({ hasPassword }: { hasPassword: boolean }) {
+  const qc = useQueryClient();
   const [form, setForm] = useState({ currentPassword: '', newPassword: '' });
   const [saved, setSaved] = useState(false);
   const { submit, error, busy } = useSubmit(async () => {
-    await post('/me/password', form);
+    await post('/me/password', hasPassword ? form : { newPassword: form.newPassword });
     setForm({ currentPassword: '', newPassword: '' });
     setSaved(true);
+    await qc.invalidateQueries({ queryKey: keys.me });
   });
   return (
     <form className="card-box" onSubmit={submit}>
       <h2>Password</h2>
-      <p className="muted small">Changing it signs out your other devices.</p>
+      <p className="muted small">
+        {hasPassword ? 'Changing it signs out your other devices.' : 'You sign in with Google. Set a password to also sign in with your email.'}
+      </p>
       <div className="row gap wrap">
-        <input
-          type="password"
-          required
-          placeholder="Current password"
-          autoComplete="current-password"
-          value={form.currentPassword}
-          onChange={(e) => setForm({ ...form, currentPassword: e.target.value })}
-        />
+        {hasPassword && (
+          <input
+            type="password"
+            required
+            placeholder="Current password"
+            autoComplete="current-password"
+            value={form.currentPassword}
+            onChange={(e) => setForm({ ...form, currentPassword: e.target.value })}
+          />
+        )}
         <input
           type="password"
           required
@@ -261,7 +273,7 @@ function PasswordForm() {
           onChange={(e) => setForm({ ...form, newPassword: e.target.value })}
         />
         <button className="btn" disabled={busy}>
-          Change password
+          {hasPassword ? 'Change password' : 'Set password'}
         </button>
       </div>
       {saved && <p className="muted small">Password changed.</p>}
@@ -285,7 +297,7 @@ function RecoveryCodes({ codes }: { codes: string[] }) {
   );
 }
 
-function TwoFactor({ enabled, left }: { enabled: boolean; left: number }) {
+function TwoFactor({ enabled, left, hasPassword }: { enabled: boolean; left: number; hasPassword: boolean }) {
   const qc = useQueryClient();
   const [setup, setSetup] = useState<{ secret: string; qr: string } | null>(null);
   const [code, setCode] = useState('');
@@ -378,13 +390,15 @@ function TwoFactor({ enabled, left }: { enabled: boolean; left: number }) {
           </div>
           {regenerate.error && <p className="error">{regenerate.error}</p>}
           <form className="row gap wrap" onSubmit={disable.submit}>
-            <input
-              type="password"
-              required
-              placeholder="Your password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
+            {hasPassword && (
+              <input
+                type="password"
+                required
+                placeholder="Your password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            )}
             <button className="btn danger" disabled={disable.busy || !code}>
               Turn off two-factor
             </button>
