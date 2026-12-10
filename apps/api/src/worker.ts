@@ -5,6 +5,7 @@ import { deleteExpiredAuthTokens } from './auth/tokens.ts';
 import { collectStorageGarbage } from './data/files.ts';
 import { deleteOldDeliveries, deliverDueWebhooks } from './data/webhooks.ts';
 import { sendDueDigests } from './data/digest.ts';
+import { oauthSweep } from './mcp/oauth.ts';
 
 /**
  * The worker runs slow and scheduled jobs from a Postgres-backed queue
@@ -21,6 +22,8 @@ export async function startWorker(log: Pick<Console, 'info' | 'error'>) {
     await deleteExpiredSessions();
     await deleteExpiredAuthTokens();
     await deleteOldDeliveries();
+    // Expired AI-assistant sign-in codes, and registrations nobody signed in through within a week.
+    await oauthSweep();
   });
   await boss.schedule('cleanup', '17 * * * *');
 

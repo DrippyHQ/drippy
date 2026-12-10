@@ -271,6 +271,25 @@ the table above that applies. Emails go only to people with `notifyByEmail` on.
 Guests cannot have tokens. A token stops working when it is revoked, expires, or its owner leaves the
 workspace. Only its SHA-256 is stored.
 
+## AI assistants (MCP)
+
+`POST /api/mcp` is an [MCP](https://modelcontextprotocol.io) server (Streamable HTTP, stateless).
+Its tools call the routes in this document with the caller's API token. Sign-in is OAuth 2.1 with
+PKCE; the access token is an API token. Full details: [AI assistants](assistants.md).
+
+| Method | Path | Body | Notes |
+| --- | --- | --- | --- |
+| POST | `/mcp` | JSON-RPC | `Authorization: Bearer drp_…` only (no session cookie). Without one: `401` with `WWW-Authenticate: Bearer resource_metadata="…"` |
+| POST | `/oauth/register` | RFC 7591 `{ redirect_uris, client_name? }` | Public clients; `https` or loopback `http` redirect URIs. `201` |
+| GET | `/oauth/authorize?client_id&redirect_uri&response_type=code&code_challenge&code_challenge_method=S256&state&resource` | — | Signed in. For the consent page: `{ client: { name }, redirectHost, localApp, workspaces: [{ id, name, allowed, reason }] }` |
+| POST | `/oauth/authorize` | the same parameters plus `workspace_id` | Signed in, a member (not a guest). `{ redirectTo }` with `code`, `state`, `iss` |
+| POST | `/oauth/deny` | the same parameters | `{ redirectTo }` with `error=access_denied` |
+| POST | `/oauth/token` | form: `grant_type=authorization_code`, `code`, `redirect_uri`, `client_id`, `code_verifier` | `{ access_token, token_type: "Bearer", scope: "mcp" }`; OAuth errors as `{ error, error_description }` |
+| GET | `/w/:ws/assistants` | — | Signed in. `{ mcpUrl, guest }` for Settings → AI assistants |
+
+Outside `/api`: `GET /.well-known/oauth-protected-resource/api/mcp` (RFC 9728) and
+`GET /.well-known/oauth-authorization-server` (RFC 8414). The consent page is `<APP_URL>/oauth/authorize`.
+
 ## Webhooks
 
 | Method | Path | Body | Permission |

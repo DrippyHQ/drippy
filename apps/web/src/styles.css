@@ -309,6 +309,22 @@ code {
   font-weight: 500;
   font-size: 13px;
 }
+.auth-card .consent-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 8px 0;
+}
+.auth-card .consent-choices label {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+}
+.auth-card .consent-choices input {
+  width: auto;
+  margin: 0;
+}
 .auth-card .btn {
   justify-content: center;
 }

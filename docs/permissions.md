@@ -78,6 +78,12 @@ opens the link, signs up or signs in **with that email**, and accepts. Links exp
 and work once. Drippy emails the link when the server has email set up; the person who sent the
 invite also sees it once, to pass on by hand.
 
+## AI assistants
+
+An assistant connected over MCP acts as the person who connected it, through an API token for one
+workspace, and calls the same routes the app does, so it has exactly that person's permissions.
+Guests cannot connect assistants, as they cannot have API tokens. See [AI assistants](assistants.md).
+
 ## Where it is enforced
 
 `loadAccess()` in [`apps/api/src/data/access.ts`](../apps/api/src/data/access.ts) builds the

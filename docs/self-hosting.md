@@ -49,7 +49,7 @@ Compose reads these from `.env`:
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `POSTGRES_PASSWORD` | `drippy` | Database password. **Change it.** |
-| `APP_URL` | `http://localhost:3000` | Public URL; used in invite links |
+| `APP_URL` | `http://localhost:3000` | Public URL; used in invite links, and by AI assistants to find the MCP server and sign in ([AI assistants](assistants.md)) |
 | `SECURE_COOKIES` | `false` | Set `true` when served over HTTPS |
 | `PORT` | `3000` | Port the API publishes on the host |
 | `DB_PORT` | `5432` | Port Postgres publishes on `127.0.0.1` (local tools only) |

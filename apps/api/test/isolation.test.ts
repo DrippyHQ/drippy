@@ -174,7 +174,7 @@ describe('isolation guard rails in the database', () => {
 
 describe('isolation guard rails in the code', () => {
   it('gives every tenant table a workspace_id column, and lists every table', () => {
-    const GLOBAL = new Set(['users', 'sessions', 'auth_tokens', 'workspaces', 'storage_garbage']);
+    const GLOBAL = new Set(['users', 'sessions', 'auth_tokens', 'workspaces', 'storage_garbage', 'oauth_clients', 'oauth_codes']);
     const tenant = new Set(Object.values(schema.TENANT_TABLES).map((t) => getTableConfig(t).name));
     for (const value of Object.values(schema)) {
       if (!value || typeof value !== 'object' || !('getSQL' in value)) continue;

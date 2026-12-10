@@ -170,6 +170,11 @@ function Sidebar() {
             <Icon name="plug" /> Integrations
           </NavLink>
         )}
+        {!me?.isGuest && (
+          <NavLink to={`/w/${ws}/settings/assistants`}>
+            <Icon name="spark" /> AI assistants
+          </NavLink>
+        )}
       </nav>
 
       <div className="side-head">

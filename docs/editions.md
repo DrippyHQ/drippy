@@ -19,6 +19,7 @@ task limits, no licence key, and nothing that phones home.
 - Email verification, password reset, two-factor sign-in, Google sign-in, profile photos, leaving a
   workspace and deleting your account
 - The REST API, personal API tokens, signed webhooks, and the n8n and Make integrations
+- The MCP server, so Claude and other AI assistants can work with your tasks ([guide](assistants.md))
 - Import from CSV, Asana, ClickUp and Trello; CSV export; full workspace export
 - Docker Compose self-hosting and the `drippy admin` operator commands
 
@@ -34,7 +35,6 @@ features for larger teams and agencies:
 - Single sign-on (SAML and OpenID Connect)
 - Audit logs
 - Advanced reporting
-- The MCP server, for Claude and other AI assistants
 - Support
 
 These are only available on Drippy Cloud; there is no paid self-hosted edition.
