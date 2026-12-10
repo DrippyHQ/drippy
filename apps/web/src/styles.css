@@ -884,6 +884,39 @@ a.btn {
 .picker-btn:hover:not(:disabled) {
   background: var(--surface-2);
 }
+.repeat {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.repeat-every {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.repeat-every input {
+  width: 52px;
+}
+.weekdays {
+  display: inline-flex;
+  gap: 2px;
+}
+.weekdays button {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink-3);
+  font-size: 11px;
+  cursor: pointer;
+}
+.weekdays button.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
 .due {
   position: relative;
   display: inline-block;

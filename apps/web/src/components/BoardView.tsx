@@ -1,3 +1,4 @@
+import { describeRecurrence } from '@drippy/shared';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import {
@@ -170,6 +171,11 @@ function Card({ task, meta, members, overlay }: { task: Task; meta: ListMeta; me
           </span>
         )}
         {meta.drips.due_dates && task.dueDate && <span className={`small ${isOverdue(task.dueDate) && meta.statuses.find((s) => s.id === task.statusId)?.category !== 'done' ? 'overdue' : 'muted'}`}>{formatDue(task.dueDate)}</span>}
+        {task.recurrence && (
+          <span className="small muted" title={describeRecurrence(task.recurrence)}>
+            ↻
+          </span>
+        )}
         {!!task.commentCount && <span className="small muted">✎ {task.commentCount}</span>}
       </div>
     </div>

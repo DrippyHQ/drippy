@@ -64,6 +64,13 @@
       "when": 1796875764083,
       "tag": "0008_google_sign_in",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796894125209,
+      "tag": "0009_recurring_tasks",
+      "breakpoints": true
     }
   ]
 }

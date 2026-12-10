@@ -4,7 +4,7 @@ import { del, patch, post, type Attachment, type ListMeta } from '../lib/api.ts'
 import { keys, useListMeta, useMembers, useSession, useTask, useTaskRights, useTree, useWorkspace } from '../lib/queries.ts';
 import { MentionText, MentionTextarea } from './Mentions.tsx';
 import { useCreateTask, useDeleteTask, useUpdateTask, type TaskPatch } from '../lib/taskMutations.ts';
-import { DueDate, FieldValue, PeoplePicker, PriorityPicker, StatusPill, avatarStyle } from './TaskBits.tsx';
+import { DueDate, FieldValue, PeoplePicker, PriorityPicker, RepeatPicker, StatusPill, avatarStyle } from './TaskBits.tsx';
 import { InlineInput } from './InlineInput.tsx';
 import { initials } from '../lib/viewlogic.ts';
 
@@ -110,6 +110,14 @@ export function TaskPanel({
             <dt>Due</dt>
             <dd>
               <DueDate value={task.dueDate} disabled={!canEdit} onChange={(dueDate) => change({ dueDate })} />
+            </dd>
+          </>
+        )}
+        {!task.parentTaskId && (
+          <>
+            <dt>Repeat</dt>
+            <dd>
+              <RepeatPicker value={task.recurrence} dueDate={task.dueDate} disabled={!canEdit} onChange={(recurrence) => change({ recurrence })} />
             </dd>
           </>
         )}

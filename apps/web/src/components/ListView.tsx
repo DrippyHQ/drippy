@@ -1,3 +1,4 @@
+import { describeRecurrence } from '@drippy/shared';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
@@ -176,6 +177,11 @@ function Row({
         {task.parentTaskId && <span className="sub-mark">↳</span>}
         <span className="ellipsis title">{task.title}</span>
         {task.linked && <span className="badge" title="Lives in another List">linked</span>}
+        {task.recurrence && (
+          <span className="badge" title={describeRecurrence(task.recurrence)}>
+            ↻
+          </span>
+        )}
         {subtaskCount > 0 && <span className="badge">⑂ {subtaskCount}</span>}
         {!!task.commentCount && <span className="badge">✎ {task.commentCount}</span>}
       </span>

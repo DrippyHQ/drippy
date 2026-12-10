@@ -1,4 +1,5 @@
 import { sql } from 'drizzle-orm';
+import type { Recurrence } from '@drippy/shared';
 import {
   pgTable,
   uuid,
@@ -351,6 +352,8 @@ export const tasks = pgTable(
     dueDate: date('due_date'),
     assigneeIds: uuid('assignee_ids').array().notNull().default(sql`'{}'::uuid[]`),
     customValues: jsonb('custom_values').$type<Record<string, unknown>>().notNull().default({}),
+    /** How the task repeats (see @drippy/shared recurrence). Moves to the next copy when this one is finished. */
+    recurrence: jsonb('recurrence').$type<Recurrence>(),
     position: position('position').notNull(),
     createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
     createdAt: createdAt(),

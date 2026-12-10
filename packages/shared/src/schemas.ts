@@ -1,3 +1,4 @@
+import { recurrenceSchema } from './recurrence.ts';
 import { z } from 'zod';
 import { FIELD_TYPES, fieldConfigSchema } from './fields.ts';
 import { DRIP_KEYS } from './drips.ts';
@@ -81,6 +82,8 @@ export const createTaskSchema = z.object({
   dueDate: z.iso.date().nullable().optional(),
   assigneeIds: z.array(id).max(50).optional(),
   customValues: z.record(z.string(), z.unknown()).optional(),
+  /** Repeat the task; top-level tasks only. */
+  recurrence: recurrenceSchema.nullable().optional(),
   /** Put the new task between these two tasks; omit both to add at the end. */
   afterId: id.nullable().optional(),
   beforeId: id.nullable().optional(),
@@ -94,6 +97,8 @@ export const updateTaskSchema = z.object({
   assigneeIds: z.array(id).max(50).optional(),
   /** Merged into the existing values; null removes one. */
   customValues: z.record(z.string(), z.unknown()).optional(),
+  /** null stops the task repeating. */
+  recurrence: recurrenceSchema.nullable().optional(),
   listId: id.optional(),
   afterId: id.nullable().optional(),
   beforeId: id.nullable().optional(),
@@ -192,6 +197,7 @@ export const WEBHOOK_EVENTS = [
   'task.comment_deleted',
   'task.attached',
   'task.detached',
+  'task.recurred',
   'space.created',
   'space.updated',
   'space.deleted',
