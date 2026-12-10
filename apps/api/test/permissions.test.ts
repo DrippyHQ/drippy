@@ -17,21 +17,42 @@ describe('roles and permissions', () => {
     expect(task.title).toBe('Member task');
     expect((await member.req('POST', `${A.w}/spaces`, { name: 'Nope' })).statusCode).toBe(403);
     expect((await member.req('PUT', `${A.w}/spaces/${A.space.id}/drips`, { drips: [] })).statusCode).toBe(403);
-    expect((await member.req('POST', `${A.w}/roles`, { name: 'x', kind: 'member', permissions: [] })).statusCode).toBe(403);
+    expect((await member.req('POST', `${A.w}/roles`, { name: 'x', kind: 'member', permissions: [] })).statusCode).toBe(404);
   });
 
-  it('reads permissions from data: a custom role can be given structure rights', async () => {
-    const planner = await signup('Planner');
-    const { role } = await owner.post(`${A.w}/roles`, { name: 'Structure only', kind: 'member', permissions: ['structure.manage'] });
-    const { link } = await owner.post(`${A.w}/invites`, { email: planner.email, roleId: role.id });
-    await planner.post(`/api/invites/${link.split('/invite/')[1]}/accept`);
-    const { space } = await planner.post(`${A.w}/spaces`, { name: 'Planner space' });
-    expect(space.name).toBe('Planner space');
-    expect((await planner.req('POST', `${A.w}/tasks`, { listId: A.list.id, title: 'x' })).statusCode).toBe(403);
+  it('has the four built-in roles only, with permissions fixed in code', async () => {
+    const { roles } = await owner.get(`${A.w}/roles`);
+    expect(roles.map((r: any) => r.systemKey).sort()).toEqual(['admin', 'guest', 'member', 'owner']);
+    const memberRole = roles.find((r: any) => r.systemKey === 'member');
+    // No route creates, edits or deletes a role.
+    expect((await owner.req('POST', `${A.w}/roles`, { name: 'x', kind: 'member', permissions: [] })).statusCode).toBe(404);
+    expect((await owner.req('PATCH', `${A.w}/roles/${memberRole.id}`, { permissions: [] })).statusCode).toBe(404);
+    expect((await owner.req('DELETE', `${A.w}/roles/${memberRole.id}`)).statusCode).toBe(404);
 
-    // Take the permission away and it stops working at once.
-    await owner.patch(`${A.w}/roles/${role.id}`, { permissions: [] });
-    expect((await planner.req('POST', `${A.w}/spaces`, { name: 'Again' })).statusCode).toBe(403);
+    // A changed row in the database does not change what a built-in role may do.
+    const { scoped } = await import('../src/data/scoped.ts');
+    const { roles: rolesTable } = await import('../src/db/schema.ts');
+    const { eq } = await import('drizzle-orm');
+    const ws = scoped(A.workspace.id);
+    await ws.update(rolesTable, eq(rolesTable.id, memberRole.id), { permissions: ['structure.manage'] });
+    const member = await signup('Fixed');
+    await join(owner, A.w, member, 'member');
+    expect((await member.req('POST', `${A.w}/spaces`, { name: 'Nope' })).statusCode).toBe(403);
+    expect((await member.req('POST', `${A.w}/tasks`, { listId: A.list.id, title: 'Yes' })).statusCode).toBe(200);
+  });
+
+  it('honours the stored permissions of a role row that is not built in', async () => {
+    // The core never creates one, but an edition built on it may.
+    const { scoped } = await import('../src/data/scoped.ts');
+    const { roles: rolesTable, members: membersTable } = await import('../src/db/schema.ts');
+    const { eq } = await import('drizzle-orm');
+    const ws = scoped(A.workspace.id);
+    const custom = await ws.insert(rolesTable, { name: 'Structure only', kind: 'member', systemKey: null, permissions: ['structure.manage'] });
+    const planner = await signup('Planner');
+    await join(owner, A.w, planner, 'member');
+    await ws.update(membersTable, eq(membersTable.userId, planner.userId), { roleId: custom.id });
+    expect((await planner.req('POST', `${A.w}/spaces`, { name: 'Planner space' })).statusCode).toBe(200);
+    expect((await planner.req('POST', `${A.w}/tasks`, { listId: A.list.id, title: 'x' })).statusCode).toBe(403);
   });
 
   it('keeps the owner role safe', async () => {
@@ -41,7 +62,6 @@ describe('roles and permissions', () => {
     const { members } = await admin.get(`${A.w}/members`);
     const me = members.find((m: any) => m.userId === admin.userId);
     expect((await admin.req('PATCH', `${A.w}/members/${me.id}`, { roleId: ownerRole })).statusCode).toBe(403);
-    expect((await owner.req('PATCH', `${A.w}/roles/${ownerRole}`, { permissions: [] })).statusCode).toBe(400);
     const ownerMember = members.find((m: any) => m.userId === owner.userId);
     expect((await owner.req('DELETE', `${A.w}/members/${ownerMember.id}`)).statusCode).toBe(400);
   });

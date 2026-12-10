@@ -1,7 +1,10 @@
 # Permissions and guests
 
-Roles and permissions are data. A role is a row with a list of permission strings; a workspace can
-edit its roles or add new ones without any code change, and changes apply on the next request.
+Every workspace has four built-in roles: Owner, Admin, Member and Client guest. What each may do is
+fixed in code ([`packages/shared/src/permissions.ts`](../packages/shared/src/permissions.ts)), so an
+upgrade that changes a role reaches every workspace. Roles are still rows in the database (each
+member points at one), but the public core has no way to create, edit or delete a role. Custom roles
+and finer access control are part of Drippy Cloud's paid plans; see the plan's "What lives where".
 
 ## Permissions
 
@@ -11,7 +14,6 @@ Defined in [`packages/shared/src/permissions.ts`](../packages/shared/src/permiss
 | --- | --- |
 | `workspace.manage` | Rename the workspace and change its settings |
 | `members.manage` | Invite, remove and change the role of members and guests; set guest shares; delete anyone's comment |
-| `roles.manage` | Create, edit and delete roles |
 | `structure.manage` | Create, rename, archive and delete Spaces, Folders and Lists |
 | `settings.manage` | Edit statuses, custom fields and Drips |
 | `views.manage` | Create, edit and delete saved views |
@@ -22,7 +24,8 @@ Defined in [`packages/shared/src/permissions.ts`](../packages/shared/src/permiss
 
 ## Built-in roles
 
-Seeded into every new workspace.
+Seeded into every new workspace. **Roles** in the sidebar shows this table to anyone with
+`members.manage`.
 
 | Role | Kind | Permissions |
 | --- | --- | --- |
@@ -35,7 +38,7 @@ Safety rules:
 
 - Only an owner can make someone an owner, or change or remove an owner.
 - A workspace always keeps at least one owner.
-- Built-in roles cannot be deleted; a custom role cannot be deleted while anyone has it.
+- A role row that is not built in (the core never creates one) uses the permissions stored on it.
 - Anyone can leave a workspace (remove their own membership), except the last owner.
 
 ## Members and guests

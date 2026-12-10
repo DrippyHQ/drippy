@@ -66,8 +66,6 @@ function attacks(w: string) {
     ['DELETE', `${w}/members/${A.member.id}`],
     ['GET', `${w}/members/${A.member.id}/shares`],
     ['PUT', `${w}/members/${A.member.id}/shares`, { shares: [] }],
-    ['PATCH', `${w}/roles/${A.role.id}`, { name: 'pwned' }],
-    ['DELETE', `${w}/roles/${A.role.id}`],
     ['POST', `${w}/invites`, { email: 'x@example.com', roleId: A.role.id }],
     ['DELETE', `${w}/invites/${A.invite.id}`],
   ] as [string, string, unknown?][];
@@ -100,7 +98,7 @@ describe('tenant isolation', () => {
     expect(subtasks).toHaveLength(1);
     expect(comments.map((c: any) => c.body)).toEqual(['Looks good']);
     const { roles } = await alice.get(`${A.w}/roles`);
-    expect(roles.find((r: any) => r.id === A.role.id).name).toBe('Planner');
+    expect(roles.find((r: any) => r.id === A.role.id).name).toBe('Member');
     const { invites } = await alice.get(`${A.w}/invites`);
     expect(invites.some((i: any) => i.id === A.invite.id)).toBe(true);
     const meta = await alice.get(`${A.w}/lists/${A.list.id}/meta`);

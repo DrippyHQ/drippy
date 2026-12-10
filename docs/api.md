@@ -150,10 +150,7 @@ browser; the API stores them.
 | DELETE | `/w/:ws/members/:id` | — | `members.manage`, or yourself to leave |
 | GET | `/w/:ws/members/:id/shares` | — | `members.manage` |
 | PUT | `/w/:ws/members/:id/shares` | `{ shares: [{ scopeType, scopeId, canEdit }] }` | `members.manage`. Guests only; replaces all shares |
-| GET | `/w/:ws/roles` | — | Members only |
-| POST | `/w/:ws/roles` | `{ name, kind, permissions }` | `roles.manage` |
-| PATCH | `/w/:ws/roles/:id` | `{ name?, permissions? }` | `roles.manage`. Not the owner role |
-| DELETE | `/w/:ws/roles/:id` | — | `roles.manage`. Custom roles nobody has |
+| GET | `/w/:ws/roles` | — | Members only. The four built-in roles, each with the permissions it has. Roles cannot be created or edited |
 | GET | `/w/:ws/invites` | — | `members.manage`. Pending, unexpired invites |
 | POST | `/w/:ws/invites` | `{ email, roleId, shares? }` | `members.manage`. Emails the invite and returns `{ invite, link, emailed }`; the link is shown only once. `emailed: false` means the server has no mail set up, so pass the link on yourself |
 | DELETE | `/w/:ws/invites/:id` | — | `members.manage` |

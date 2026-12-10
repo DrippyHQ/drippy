@@ -52,7 +52,7 @@ Fastify's `inject`, no network needed.
 | File | Covers |
 | --- | --- |
 | `test/isolation.test.ts` | Every route against another workspace's ids; database-level foreign keys; guard rails on the code |
-| `test/permissions.test.ts` | Roles as data, owner safety, invites, client guest visibility and edit rights |
+| `test/permissions.test.ts` | Built-in roles fixed in code, owner safety, invites, client guest visibility and edit rights |
 | `test/tasks.test.ts` | Ordering, custom field validation, status inheritance and remapping, Drips, moving tasks, history |
 | `test/account.test.ts` | Email verification, password reset and change, two-factor sign-in and recovery codes, account admin commands, invite emails |
 | `test/admin.test.ts` | Operator commands: workspace status, plan limits, export and import |

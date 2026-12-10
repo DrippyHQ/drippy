@@ -1,7 +1,7 @@
 # Drippy
 
-Open-source work management for agencies. Spaces, Folders, Lists and tasks; your own statuses,
-custom fields and roles; List and Board views; and client guests who see only what you share.
+Open-source work management for agencies. Spaces, Folders, Lists and tasks; your own statuses and
+custom fields; List and Board views; built-in roles; and client guests who see only what you share.
 Every feature is in this repository. Licensed AGPL-3.0.
 
 ## Run it
@@ -60,7 +60,7 @@ packages/shared  Permissions, Drips, field types and request schemas used by bot
   from pointing at another workspace's data. `apps/api/test/isolation.test.ts` tries every route
   against another workspace's ids and checks it gets nothing.
 - **Metadata-driven.** Statuses (per Space, a List can override), custom fields (8 types), saved views,
-  roles and permissions, and Drips (per-Space feature toggles) are all rows in the database.
+  and Drips (per-Space feature toggles) are all rows in the database. Roles are four built-in ones.
 - **Positions** use fractional keys, so reordering writes one row. **Ids** are UUIDv7.
 
 ## Running Drippy for other people
@@ -79,7 +79,7 @@ See [docs/admin-commands.md](docs/admin-commands.md).
 
 Workspace › Space › Folder › List › Task with subtasks · tasks in several Lists ·
 statuses and 8 custom field types · List and Board views with filters, sort and grouping ·
-comments and history · roles and permissions as data · client guests with view or edit access ·
+comments and history · four built-in roles · client guests with view or edit access ·
 live updates.
 
 Accounts: email verification, password reset, and two-factor sign-in (authenticator app plus
