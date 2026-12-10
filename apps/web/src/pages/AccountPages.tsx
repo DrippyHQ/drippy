@@ -223,7 +223,7 @@ function ProfileForm({ name: initial }: { name: string }) {
 const EMAIL_CHOICES: [Exclude<keyof EmailPrefs, 'digest'>, string, string][] = [
   ['assigned', 'Assigned to me', 'When someone gives you a task'],
   ['mentioned', '@mentions', 'When someone mentions you in a comment or description'],
-  ['commented', 'Comments on my tasks', 'Replies on tasks you created or are assigned to'],
+  ['commented', 'Comments on my tasks', 'Replies on tasks you follow'],
   ['status_changed', 'Status changes', 'When a task you follow moves'],
 ];
 

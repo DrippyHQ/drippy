@@ -18,6 +18,7 @@ import { badRequest, forbidden, notFound } from '../lib/errors.ts';
 import { listMeta, remapTaskStatuses } from '../data/meta.ts';
 import { record } from '../data/activity.ts';
 import { mentionedUserIds, notify } from '../data/notifications.ts';
+import { addFollowers, followerIds } from '../data/followers.ts';
 import { dependenciesOf, openBlockerCounts } from '../data/dependencies.ts';
 import { timeTotals } from '../data/time.ts';
 import type { Access } from '../data/access.ts';
@@ -144,6 +145,7 @@ async function createNextOccurrence(a: Access, task: TaskRow, meta: Awaited<Retu
   if (!next) return null;
   await record(a, { objectType: 'task', objectId: next.id, action: 'created', change: { title: next.title, repeatsFrom: task.id } }, 'task');
   await record(a, { objectType: 'task', objectId: task.id, action: 'recurred', change: { nextTaskId: next.id, dueDate: next.dueDate } }, 'task');
+  await addFollowers(a.ws, next.id, await followerIds(a.ws, task.id));
   return next;
 }
 
@@ -238,6 +240,7 @@ export function taskRoutes(app: FastifyInstance) {
       createdBy: a.userId,
     });
     await record(a, { objectType: 'task', objectId: task.id, action: 'created', change: { title: task.title } }, 'task');
+    await addFollowers(a.ws, task.id, [a.userId, ...task.assigneeIds, ...mentionedUserIds(task.description)]);
     await notify(a, task, [
       { kind: 'mentioned', userIds: mentionedUserIds(task.description) },
       { kind: 'assigned', userIds: task.assigneeIds },
@@ -305,13 +308,14 @@ export function taskRoutes(app: FastifyInstance) {
     const newlyMentioned = body.description !== undefined ? mentionedUserIds(body.description).filter((u) => !mentionedUserIds(task.description).includes(u)) : [];
     const newlyAssigned = body.assigneeIds ? updated.assigneeIds.filter((u) => !task.assigneeIds.includes(u)) : [];
     const statusChanged = updated.statusId !== task.statusId && body.statusId !== undefined;
+    await addFollowers(a.ws, id, [...newlyAssigned, ...newlyMentioned]);
     await notify(a, updated, [
       { kind: 'mentioned', userIds: newlyMentioned },
       { kind: 'assigned', userIds: newlyAssigned },
       ...(statusChanged
         ? [{
             kind: 'status_changed' as const,
-            userIds: [...updated.assigneeIds, ...(updated.createdBy ? [updated.createdBy] : [])],
+            userIds: await followerIds(a.ws, id),
             data: { statusName: meta.statuses.find((s) => s.id === updated.statusId)?.name },
           }]
         : []),

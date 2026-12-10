@@ -84,6 +84,8 @@ function attacks(w: string) {
     ['GET', `${w}/export`],
     ['POST', `${w}/tasks/${A.task.id}/dependencies`, { dependsOnId: A.hiddenTask.id }],
     ['DELETE', `${w}/tasks/${A.task.id}/dependencies/${A.hiddenTask.id}`],
+    ['GET', `${w}/tasks/${A.task.id}/followers`],
+    ['PUT', `${w}/tasks/${A.task.id}/follow`, { following: true }],
     ['GET', `${w}/tasks/${A.task.id}/time`],
     ['POST', `${w}/tasks/${A.task.id}/time`, { minutes: 5 }],
     ['POST', `${w}/tasks/${A.task.id}/timer`],

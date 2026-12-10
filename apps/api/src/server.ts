@@ -25,6 +25,7 @@ import { attachmentRoutes } from './routes/attachments.ts';
 import { integrationRoutes } from './routes/integrations.ts';
 import { importExportRoutes } from './routes/importExport.ts';
 import { dependencyRoutes } from './routes/dependencies.ts';
+import { followerRoutes } from './routes/followers.ts';
 import { timeRoutes } from './routes/time.ts';
 import multipart from '@fastify/multipart';
 
@@ -125,6 +126,7 @@ export async function buildServer(opts: { logger?: boolean } = {}) {
       integrationRoutes(api);
       importExportRoutes(api);
       dependencyRoutes(api);
+      followerRoutes(api);
       timeRoutes(api);
       liveRoutes(api);
     },

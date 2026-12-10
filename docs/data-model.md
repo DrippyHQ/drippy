@@ -61,6 +61,7 @@ and a Board view grouped by status.
 | Table | Purpose |
 | --- | --- |
 | `tasks` | Title, description, `status_id`, `priority` (`urgent`, `high`, `normal`, `low` or null), `due_date`, `assignee_ids` (uuid array), `custom_values` (JSONB keyed by field id), `recurrence` (JSONB repeat rule or null), `position` |
+| `task_followers` | Who follows a task (`following = true`), and who unfollowed on purpose (`false`, so being assigned again doesn't re-follow) |
 | `task_dependencies` | `task_id` waits on `depends_on_id` (any task in the workspace, any List). No self-links; loops are refused by the API |
 | `time_entries` | Time a person spent on a task: `spent_on` (day), `seconds`, optional `note`. A running timer has `started_at` and `seconds` null; a partial unique index allows one per person per workspace |
 | `task_lists` | Shows a task in extra Lists without copying it (needs the "Tasks in several Lists" Drip). The task's home List stays `tasks.list_id` |
