@@ -19,6 +19,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   guests' avatars. See [Design system](docs/design.md).
 
 ### Added
+- Inbox tabs: All, Unread, Mentions and Assigned to me (`?kind=` on the notifications API).
+- An "Assigned to me" chip on List, Board and Calendar, and "Me" as an assignee filter value. Saved in
+  a view, it shows each person their own tasks.
 - Time tracking: start and stop a timer on a task, or add time by hand ("1h 30m", with a day and note).
   The task panel shows each entry and the total, List and Board rows show ◷ with the time logged, and
   a running timer stays visible in the sidebar and phone top bar. Members only; client guests don't

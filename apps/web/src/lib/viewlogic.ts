@@ -28,9 +28,16 @@ function valueOf(task: Task, field: string): unknown {
 
 const isEmpty = (v: unknown) => v === null || v === undefined || v === '' || (Array.isArray(v) && v.length === 0);
 
-export function applyFilters(tasks: Task[], config: ViewConfig): Task[] {
+/**
+ * A filter value that stands for whoever is looking, so a saved "Assigned to me" view
+ * shows each person their own tasks.
+ */
+export const ME = '@me';
+
+export function applyFilters(tasks: Task[], config: ViewConfig, meId?: string): Task[] {
   return tasks.filter((t) =>
-    config.filters.every((f) => {
+    config.filters.every((raw) => {
+      const f = raw.value === ME ? { ...raw, value: meId } : raw;
       const v = valueOf(t, f.field);
       switch (f.op) {
         case 'empty':

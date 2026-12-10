@@ -92,6 +92,16 @@ describe('notifications', () => {
     expect((await member.get(`${A.w}/notifications?unread=true`)).notifications).toHaveLength(0);
     await member.patch('/api/me', { notifyByEmail: true });
   });
+
+  it('filters by kind for the Mentions and Assigned tabs', async () => {
+    const { notifications: mentions } = await member.get(`${A.w}/notifications?kind=mentioned`);
+    expect(mentions.length).toBeGreaterThan(0);
+    expect(mentions.every((n: any) => n.kind === 'mentioned')).toBe(true);
+    const { notifications: assigned } = await member.get(`${A.w}/notifications?kind=assigned`);
+    expect(assigned.length).toBeGreaterThan(0);
+    expect(assigned.every((n: any) => n.kind === 'assigned')).toBe(true);
+    expect((await member.req('GET', `${A.w}/notifications?kind=nope`)).statusCode).toBe(400);
+  });
 });
 
 describe('search', () => {

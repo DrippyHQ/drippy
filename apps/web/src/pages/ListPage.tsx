@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router';
 import type { ViewConfig } from '@drippy/shared';
 import { patch, post, del, type View } from '../lib/api.ts';
-import { useCan, useListMeta, useMembers, useTasks, useTree, useViews, useWsId, useWsMutation } from '../lib/queries.ts';
+import { useCan, useListMeta, useSession, useMembers, useTasks, useTree, useViews, useWsId, useWsMutation } from '../lib/queries.ts';
 import { applyFilters, groupOptions, groupTasks, sortOptions, sortTasks } from '../lib/viewlogic.ts';
 import { ListView } from '../components/ListView.tsx';
 import { BoardView } from '../components/BoardView.tsx';
@@ -21,6 +21,7 @@ export function ListPage() {
   const views = useViews(ws, listId);
   const members = useMembers(ws);
   const tree = useTree(ws);
+  const meId = useSession().data?.user.id;
   const [adding, setAdding] = useState(false);
   const [importing, setImporting] = useState(false);
   /** Unsaved changes to the current view's filters, sort and grouping. */
@@ -48,10 +49,10 @@ export function ListPage() {
   const groups = useMemo(() => {
     if (!meta.data || !tasks.data || !config) return [];
     const top = config.showSubtasks ? tasks.data : tasks.data.filter((t) => !t.parentTaskId);
-    const sorted = sortTasks(applyFilters(top, config), config, meta.data);
+    const sorted = sortTasks(applyFilters(top, config, meId), config, meta.data);
     const groupBy = view?.type === 'board' ? (config.groupBy ?? 'status') : config.groupBy;
     return groupTasks(sorted, groupBy, meta.data, members.data ?? []);
-  }, [meta.data, tasks.data, config, view?.type, members.data]);
+  }, [meta.data, tasks.data, config, view?.type, members.data, meId]);
 
   if (meta.error) return <div className="empty">{(meta.error as Error).message}</div>;
   if (!meta.data || !views.data || !config || !view) return <div className="center muted">Loading…</div>;

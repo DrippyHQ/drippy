@@ -78,7 +78,7 @@ export async function notify(
 }
 
 /** The newest notifications for the caller, with the task's title and List. */
-export async function inbox(a: Access, opts: { unreadOnly: boolean; before?: Date; limit: number }) {
+export async function inbox(a: Access, opts: { unreadOnly: boolean; kind?: NotificationKind; before?: Date; limit: number }) {
   const rows = await a.ws.raw
     .select({
       id: notifications.id,
@@ -101,6 +101,7 @@ export async function inbox(a: Access, opts: { unreadOnly: boolean; before?: Dat
         and(
           eq(notifications.userId, a.userId),
           opts.unreadOnly ? isNull(notifications.readAt) : undefined,
+          opts.kind ? eq(notifications.kind, opts.kind) : undefined,
           opts.before ? lt(notifications.createdAt, opts.before) : undefined,
         ),
       ),

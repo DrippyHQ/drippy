@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { ViewConfig } from '@drippy/shared';
 import type { ListMeta, Member } from '../lib/api.ts';
-import { PRIORITY_META } from '../lib/viewlogic.ts';
+import { ME, PRIORITY_META } from '../lib/viewlogic.ts';
 
 type Filter = ViewConfig['filters'][number];
 type Op = Filter['op'];
@@ -31,7 +31,7 @@ function choices(meta: ListMeta, members: Member[]): FieldChoice[] {
       key: 'assignee',
       label: 'Assignee',
       ops: ['is', 'is_not', 'empty', 'not_empty'],
-      values: members.map((m) => ({ value: m.userId, label: m.name })),
+      values: [{ value: ME, label: 'Me' }, ...members.map((m) => ({ value: m.userId, label: m.name }))],
     },
   ];
   if (meta.drips.priority)
@@ -70,6 +70,8 @@ export function FilterBar({
   const all = choices(meta, members);
   const search = config.filters.find((f) => f.field === 'title');
   const others = config.filters.filter((f) => f.field !== 'title');
+  const isMine = (f: Filter) => f.field === 'assignee' && f.op === 'is' && f.value === ME;
+  const mine = config.filters.some(isMine);
 
   const setFilters = (filters: Filter[]) => onChange({ ...config, filters });
   const setSearch = (q: string) =>
@@ -84,7 +86,14 @@ export function FilterBar({
   return (
     <div className="filters">
       <input className="search" placeholder="Search tasks" value={(search?.value as string) ?? ''} onChange={(e) => setSearch(e.target.value)} />
-      {others.map((f, i) => (
+      <button
+        className={`chip-btn${mine ? ' on' : ''}`}
+        aria-pressed={mine}
+        onClick={() => setFilters(mine ? config.filters.filter((f) => !isMine(f)) : [...config.filters, { field: 'assignee', op: 'is', value: ME }])}
+      >
+        Assigned to me
+      </button>
+      {others.filter((f) => !isMine(f)).map((f, i) => (
         <span key={i} className="chip">
           {describe(f)}
           <button className="icon-btn" onClick={() => setFilters(config.filters.filter((x) => x !== f))}>
