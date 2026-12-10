@@ -104,6 +104,17 @@ code {
 .wrap {
   flex-wrap: wrap;
 }
+.col {
+  display: flex;
+  flex-direction: column;
+}
+.col label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-weight: 500;
+  font-size: 13px;
+}
 .right {
   text-align: right;
   justify-content: flex-end;
@@ -1068,4 +1079,33 @@ code {
   .settings {
     padding: 16px;
   }
+}
+
+/* ---------------------------------------------------------------- account */
+.banner {
+  background: #fff6db;
+  border-bottom: 1px solid #ecdca8;
+  padding: 8px 16px;
+  font-size: 13px;
+}
+.account .settings {
+  margin: 0 auto;
+  max-width: 640px;
+}
+.account h2 {
+  font-size: 15px;
+  margin: 0;
+}
+.recovery {
+  background: var(--accent-soft);
+  border-radius: var(--radius);
+  padding: 12px;
+}
+.recovery pre {
+  margin: 8px 0;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.btn.danger {
+  border-color: var(--danger);
 }

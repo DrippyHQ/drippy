@@ -37,6 +37,9 @@ pnpm --filter @drippy/api exec tsx src/main.ts admin workspace:list
 | `workspace:export` | `--id`, optional `--out <file>`, `--with-credentials` | The export itself, or a summary when `--out` is given |
 | `workspace:import` | `--in <file>` | What was restored: row counts, users created and matched |
 | `workspace:delete` | `--id`, `--confirm <same id>` | `{ deleted }`. Removes the workspace and all its data; user accounts stay |
+| `user:reset-link` | `--email` | `{ email, link, expiresInMinutes }`: a password reset link to hand over yourself, for servers without email or a lost inbox |
+| `user:verify-email` | `--email` | `{ email, emailVerified: true }`. Marks the address as confirmed |
+| `user:2fa-reset` | `--email` | Turns two-factor off and signs the account out everywhere. Check who is asking first |
 
 ## Status
 
@@ -71,6 +74,8 @@ accounts those rows mention.
 
 - Without `--with-credentials` the accounts carry no password hashes. Use this for a customer's own download.
 - With `--with-credentials` they do, so people can still sign in after a move between servers or cells.
+- Two-factor settings never travel, because they are sealed with the old server's `DRIPPY_SECRET_KEY`.
+  People who had it on sign in with their password after a move and turn it on again.
   Treat that file as a secret.
 
 An import keeps every id and runs in one transaction, so it either restores everything or nothing.

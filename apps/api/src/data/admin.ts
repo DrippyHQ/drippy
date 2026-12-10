@@ -12,7 +12,9 @@ import {
   type WorkspaceLimits,
   type WorkspaceStatus,
 } from '../db/schema.ts';
-import { newToken, sha256 } from '../auth/sessions.ts';
+import { deleteUserSessions, newToken, sha256 } from '../auth/sessions.ts';
+import { createAuthToken } from '../auth/tokens.ts';
+import { disableTwoFactor } from '../auth/twoFactor.ts';
 import { config } from '../config.ts';
 import { seatsUsed } from './limits.ts';
 import { scoped } from './scoped.ts';
@@ -177,7 +179,10 @@ export async function exportWorkspace(workspaceId: string, opts: { withCredentia
       tables[name] = await one(`select coalesce(json_agg(t), '[]'::json) as j from "${name}" t where workspace_id = $1`, [workspaceId]);
     }
     const ids = await referencedUserIds(client, workspaceId);
-    const cols = opts.withCredentials ? 'id, email, name, password_hash, created_at' : 'id, email, name, created_at';
+    // Two-factor secrets never travel: they are sealed with this server's key. People turn it on again after a move.
+    const cols = opts.withCredentials
+      ? 'id, email, name, password_hash, email_verified_at, created_at'
+      : 'id, email, name, email_verified_at, created_at';
     const userRows = await one(
       `select coalesce(json_agg(t), '[]'::json) as j from (select ${cols} from users where id = any($1::uuid[])) t`,
       [ids],
@@ -271,4 +276,40 @@ export async function workspaceMembers(workspaceId: string) {
     .innerJoin(roles, eq(roles.id, members.roleId))
     .where(eq(members.workspaceId, workspaceId))
     .orderBy(sql`${users.email}`);
+}
+
+// ---------------------------------------------------------------- accounts
+
+async function userByEmail(email: string) {
+  const [u] = await db.select().from(users).where(eq(users.email, email.toLowerCase()));
+  if (!u) throw new AdminError(`No account with email ${email}`);
+  return u;
+}
+
+/**
+ * A password reset link for someone who cannot get the email (no mail
+ * server set up, or a lost inbox). Hand it to them in person.
+ */
+export async function passwordResetLink(email: string) {
+  const u = await userByEmail(email);
+  const token = await createAuthToken(u.id, 'reset_password');
+  return { email: u.email, link: `${config.appUrl}/reset-password/${token}`, expiresInMinutes: 60 };
+}
+
+/** Marks an email address as confirmed, for servers without a mail server. */
+export async function markEmailVerified(email: string) {
+  const u = await userByEmail(email);
+  await db.update(users).set({ emailVerifiedAt: u.emailVerifiedAt ?? new Date() }).where(eq(users.id, u.id));
+  return { email: u.email, emailVerified: true };
+}
+
+/**
+ * Turns two-factor off for someone who lost their phone and their recovery
+ * codes, and signs them out everywhere. Check who is asking first.
+ */
+export async function resetTwoFactor(email: string) {
+  const u = await userByEmail(email);
+  await disableTwoFactor(u.id);
+  await deleteUserSessions(u.id);
+  return { email: u.email, twoFactor: false, signedOut: true };
 }

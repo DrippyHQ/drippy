@@ -12,6 +12,12 @@ x-drippy: &drippy
     DATABASE_URL: postgres://drippy:${POSTGRES_PASSWORD:-drippy}@db:5432/drippy
     APP_URL: ${APP_URL:-http://localhost:3000}
     SECURE_COOKIES: ${SECURE_COOKIES:-false}
+    # Email (verification, password reset, invites). Without SMTP_URL, emails go to the log.
+    SMTP_URL: ${SMTP_URL:-}
+    MAIL_FROM: ${MAIL_FROM:-Drippy <drippy@localhost>}
+    REQUIRE_EMAIL_VERIFICATION: ${REQUIRE_EMAIL_VERIFICATION:-}
+    # Encrypts two-factor secrets at rest. 32+ random characters; keep it with your backups.
+    DRIPPY_SECRET_KEY: ${DRIPPY_SECRET_KEY:-}
   depends_on:
     db:
       condition: service_healthy

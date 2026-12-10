@@ -16,6 +16,8 @@ apps/api           Fastify server, background worker and migrations
   src/main.ts        entry point; the first argument picks the role: api | worker | migrate
   src/server.ts      builds the Fastify app, auth hook, error handler, route registration
   src/routes/        one file per area (auth, workspaces, structure, settings, tasks, …)
+  src/auth/          sessions, single-use tokens, two-factor (TOTP) and secret sealing
+  src/lib/           errors, live updates, email
   src/data/          the data layer: scoped(), access checks, metadata, invites
   src/db/schema.ts   every table (Drizzle)
   drizzle/           generated SQL migrations
@@ -43,8 +45,8 @@ more copies of either role; the API is stateless.
 ## Postgres does the infrastructure work
 
 - **Data**: everything, including customisation (see [Data model](data-model.md)).
-- **Job queue**: [pg-boss](https://github.com/timgit/pg-boss), in its own `pgboss` schema. v1 has one
-  hourly job that deletes expired sessions. Notifications, webhooks and imports will run here.
+- **Job queue**: [pg-boss](https://github.com/timgit/pg-boss), in its own `pgboss` schema. One
+  hourly job deletes expired sessions and sign-in tokens. Notifications, webhooks and imports will run here.
 - **Live updates**: after every change the API records an activity row and calls
   `pg_notify('drippy_changes', …)`. Each API copy holds one `LISTEN` connection and forwards events
   to the browsers connected for that workspace. Events only say *what* changed (topic and ids); the
@@ -67,8 +69,8 @@ code. It is enforced in two layers:
 
 `apps/api/test/isolation.test.ts` enforces both: it calls every route against another workspace's
 ids, tries cross-workspace inserts through the data layer, checks that every table except
-`users`, `sessions` and `workspaces` has `workspace_id`, and fails if a route file imports the raw
-database client (only `routes/auth.ts`, which touches global tables, may).
+`users`, `sessions`, `auth_tokens` and `workspaces` has `workspace_id`, and fails if a route file imports
+the raw database client (only `routes/auth.ts`, which touches global tables, may).
 
 Postgres row-level security is a planned second guard, not part of v1.
 
@@ -82,6 +84,21 @@ Postgres row-level security is a planned second guard, not part of v1.
    (`a.loadList(id, 'edit')`), validates the body with a shared zod schema, and works through
    `a.ws` (the scoped handle).
 4. Changes are logged with `record()`, which writes the activity row and publishes the live event.
+
+## Accounts and email
+
+- **Passwords** are hashed with Argon2. **Sessions** are random cookie tokens; only their SHA-256 is
+  stored.
+- **Email** (`src/lib/mailer.ts`) goes over SMTP when `SMTP_URL` is set. It is sent without making the
+  request wait, so a slow mail server never breaks sign-up. Without SMTP, each email is written to the
+  log. Templates are plain text in `src/lib/emails.ts`.
+- **Single-use tokens** (`src/auth/tokens.ts`, table `auth_tokens`) carry email verification, password
+  reset and the step between password and two-factor code. Only their SHA-256 is stored; a new one
+  replaces the old one of the same kind.
+- **Two-factor** (`src/auth/twoFactor.ts`, `src/auth/totp.ts`) is TOTP (RFC 6238) with ten recovery
+  codes. The secret is sealed with AES-256-GCM under `DRIPPY_SECRET_KEY` (`src/auth/crypto.ts`).
+  Turning it on, changing the password and resetting it sign out other sessions, and send a security
+  notice by email.
 
 ## Web app
 

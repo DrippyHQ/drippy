@@ -21,8 +21,9 @@ contract for every body below.
 | `401` | Not signed in |
 | `403` | Signed in and can see the thing, but lacks the permission |
 | `404` | Does not exist, **or you are not allowed to know it exists** (other workspaces, unshared Lists) |
-| `409` | Email already registered |
-| `429` | Too many sign-in attempts (10 per minute) |
+| `409` | Email already registered, or two-factor already on |
+| `423` | The workspace is read-only or suspended by the operator |
+| `429` | Too many attempts (10 per minute) on sign-in, reset, verification and two-factor routes |
 
 - **Positions**: to place a task, send `afterId` (the task it goes after) and/or `beforeId` (the task
   it goes before). Omit both to add at the end.
@@ -32,10 +33,27 @@ contract for every body below.
 
 | Method | Path | Body | Notes |
 | --- | --- | --- | --- |
-| POST | `/auth/signup` | `{ email, password (8+), name }` | Creates the user and signs in |
-| POST | `/auth/login` | `{ email, password }` | Rate-limited |
+| POST | `/auth/signup` | `{ email, password (8+), name }` | Creates the user, signs in and emails a confirmation link |
+| POST | `/auth/login` | `{ email, password }` | Signs in and returns `{ user }`. With two-factor on, returns `{ twoFactorRequired: true, challenge }` and no session |
+| POST | `/auth/login/2fa` | `{ challenge, code }` | Second step: a 6-digit app code or a recovery code. The challenge lasts 10 minutes and dies after 5 wrong codes (`401`, `code: challenge_expired`) |
 | POST | `/auth/logout` | — | |
-| GET | `/me` | — | `{ user, workspaces: [{ id, name, roleName, roleKind }] }` |
+| POST | `/auth/verify-email` | `{ token }` | Confirms the email address from the emailed link (`/verify-email/<token>`, 48 hours, single use) |
+| POST | `/auth/verify-email/resend` | — | Signed in. Sends a new link |
+| POST | `/auth/password/forgot` | `{ email }` | Emails a reset link (`/reset-password/<token>`, 1 hour) if the account exists. Always `{ ok: true }` |
+| POST | `/auth/password/reset` | `{ token, password }` | Sets the password, confirms the email, signs the account out everywhere. Two-factor stays on |
+| GET | `/me` | — | `{ user: { id, email, name, emailVerified }, twoFactor: { enabled, recoveryCodesLeft }, requireEmailVerification, workspaces: [{ id, name, roleName, roleKind }] }` |
+| PATCH | `/me` | `{ name }` | |
+| POST | `/me/password` | `{ currentPassword, newPassword }` | Signs out every other session |
+| POST | `/me/2fa/setup` | — | `{ secret, otpauthUri }` for the authenticator app. Nothing changes until `enable` |
+| POST | `/me/2fa/enable` | `{ code }` | Turns two-factor on; returns `{ recoveryCodes }` (ten, shown once). Signs out every other session |
+| POST | `/me/2fa/recovery-codes` | `{ code }` | Ten new recovery codes replace the old ones |
+| POST | `/me/2fa/disable` | `{ password, code }` | |
+
+When the server requires email verification (`requireEmailVerification` in `/me`), creating a
+workspace fails with `403`, `code: email_unverified` until the address is confirmed. Accepting an
+invite does not need it: the invite link itself was sent to that address.
+
+Every route that checks a password, token or code is limited to 10 requests a minute per address.
 
 ## Workspaces
 
@@ -137,7 +155,7 @@ browser; the API stores them.
 | PATCH | `/w/:ws/roles/:id` | `{ name?, permissions? }` | `roles.manage`. Not the owner role |
 | DELETE | `/w/:ws/roles/:id` | — | `roles.manage`. Custom roles nobody has |
 | GET | `/w/:ws/invites` | — | `members.manage`. Pending, unexpired invites |
-| POST | `/w/:ws/invites` | `{ email, roleId, shares? }` | `members.manage`. Returns `{ invite, link }`; the link is shown only once |
+| POST | `/w/:ws/invites` | `{ email, roleId, shares? }` | `members.manage`. Emails the invite and returns `{ invite, link, emailed }`; the link is shown only once. `emailed: false` means the server has no mail set up, so pass the link on yourself |
 | DELETE | `/w/:ws/invites/:id` | — | `members.manage` |
 | GET | `/invites/:token` | — | Public. `{ invite: { email, workspaceName, roleName } }` |
 | POST | `/invites/:token/accept` | — | Signed in with the invited email. Returns `{ workspaceId }` |

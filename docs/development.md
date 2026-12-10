@@ -54,6 +54,15 @@ Fastify's `inject`, no network needed.
 | `test/isolation.test.ts` | Every route against another workspace's ids; database-level foreign keys; guard rails on the code |
 | `test/permissions.test.ts` | Roles as data, owner safety, invites, client guest visibility and edit rights |
 | `test/tasks.test.ts` | Ordering, custom field validation, status inheritance and remapping, Drips, moving tasks, history |
+| `test/account.test.ts` | Email verification, password reset and change, two-factor sign-in and recovery codes, account admin commands, invite emails |
+| `test/admin.test.ts` | Operator commands: workspace status, plan limits, export and import |
+
+Tests never send email: without `SMTP_URL`, emails land in an in-memory `outbox` (`src/lib/mailer.ts`)
+that tests read links from. In development the same emails are printed in the API log, so you can
+open a verification or reset link from there.
+
+GitHub Actions (`.github/workflows/ci.yml`) runs the type check, the tests against Postgres 18 and
+the web build on every pull request.
 
 Add a test with every behaviour change. Any new route goes into the `attacks()` list in the
 isolation test.

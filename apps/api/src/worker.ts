@@ -1,6 +1,7 @@
 import { PgBoss } from 'pg-boss';
 import { config } from './config.ts';
 import { deleteExpiredSessions } from './auth/sessions.ts';
+import { deleteExpiredAuthTokens } from './auth/tokens.ts';
 
 /**
  * The worker runs slow and scheduled jobs from a Postgres-backed queue
@@ -15,6 +16,7 @@ export async function startWorker(log: Pick<Console, 'info' | 'error'>) {
   await boss.createQueue('cleanup');
   await boss.work('cleanup', async () => {
     await deleteExpiredSessions();
+    await deleteExpiredAuthTokens();
   });
   await boss.schedule('cleanup', '17 * * * *');
   log.info('worker started');

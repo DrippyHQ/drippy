@@ -9,6 +9,9 @@ import {
   health,
   importWorkspace,
   listWorkspaces,
+  markEmailVerified,
+  passwordResetLink,
+  resetTwoFactor,
   parseLimits,
   setPlan,
   setStatus,
@@ -35,6 +38,9 @@ const USAGE = `Usage: drippy admin <command> [options]
   workspace:export  --id <id> [--out <file>] [--with-credentials]
   workspace:import  --in <file>
   workspace:delete  --id <id> --confirm <id>
+  user:reset-link   --email <email>            A password reset link to hand over (works 1 hour)
+  user:verify-email --email <email>            Mark an email address as confirmed
+  user:2fa-reset    --email <email>            Turn two-factor off and sign the account out everywhere
 
 Limits JSON: {"maxMembers": 10, "maxGuests": 50}. Leave a key out for no limit.`;
 
@@ -42,6 +48,7 @@ const OPTIONS = {
   id: { type: 'string' },
   name: { type: 'string' },
   'owner-email': { type: 'string' },
+  email: { type: 'string' },
   plan: { type: 'string' },
   limits: { type: 'string' },
   status: { type: 'string' },
@@ -129,6 +136,15 @@ export async function runAdmin(argv: string[]): Promise<unknown> {
       if (o.confirm !== id) throw new AdminError('Pass --confirm with the same id to delete a workspace and all its data');
       return deleteWorkspace(id);
     }
+
+    case 'user:reset-link':
+      return passwordResetLink(need(o.email, 'email'));
+
+    case 'user:verify-email':
+      return markEmailVerified(need(o.email, 'email'));
+
+    case 'user:2fa-reset':
+      return resetTwoFactor(need(o.email, 'email'));
 
     default:
       throw new AdminError(`Unknown command "${command}".\n\n${USAGE}`);
