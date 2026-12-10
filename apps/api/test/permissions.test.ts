@@ -109,6 +109,30 @@ describe('client guests', () => {
     expect((await viewer.req('POST', `${A.w}/tasks`, { listId: A.list.id, title: 'x' })).statusCode).toBe(403);
   });
 
+  it('keeps a view-only share to reading: no comments', async () => {
+    const reader = await signup('Reader');
+    await join(owner, A.w, reader, 'guest', [{ scopeType: 'list', scopeId: A.list.id, canEdit: false, canComment: false }]);
+    const { me } = await reader.get(A.w);
+    expect(me.commentableListIds).toEqual([]);
+    expect((await reader.get(`${A.w}/tasks/${A.task.id}`)).task.id).toBe(A.task.id);
+    const res = await reader.req('POST', `${A.w}/tasks/${A.task.id}/comments`, { body: 'hi' });
+    expect(res.statusCode).toBe(403);
+
+    // A second share that allows comments on the same List wins.
+    const { members } = await owner.get(`${A.w}/members`);
+    const m = members.find((x: any) => x.userId === reader.userId);
+    await owner.put(`${A.w}/members/${m.id}/shares`, {
+      shares: [
+        { scopeType: 'list', scopeId: A.list.id, canComment: false },
+        { scopeType: 'folder', scopeId: A.folder.id, canComment: true },
+      ],
+    });
+    await reader.post(`${A.w}/tasks/${A.task.id}/comments`, { body: 'Now I can' });
+    // Edit access always includes commenting.
+    await owner.put(`${A.w}/members/${m.id}/shares`, { shares: [{ scopeType: 'list', scopeId: A.list.id, canEdit: true, canComment: false }] });
+    expect((await reader.get(A.w)).me.commentableListIds).toEqual([A.list.id]);
+  });
+
   it('lets an editing guest change tasks in shared Lists, but never delete', async () => {
     const { task } = await editor.post(`${A.w}/tasks`, { listId: A.list.id, title: 'Client request' });
     await editor.patch(`${A.w}/tasks/${task.id}`, { title: 'Client request (edited)' });

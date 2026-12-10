@@ -56,6 +56,7 @@ export interface Me {
   isGuest: boolean;
   permissions: string[];
   editableListIds: string[] | null;
+  commentableListIds: string[] | null;
 }
 export interface Space {
   id: string;
@@ -183,6 +184,8 @@ export interface Share {
   scopeType: 'space' | 'folder' | 'list';
   scopeId: string;
   canEdit: boolean;
+  /** false: view only. Defaults to true. */
+  canComment?: boolean;
 }
 
 export interface Notification {

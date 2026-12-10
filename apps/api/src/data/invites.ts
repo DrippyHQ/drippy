@@ -43,6 +43,7 @@ export async function acceptInvite(token: string, user: SessionUser): Promise<st
           scopeType: s.scopeType as 'space' | 'folder' | 'list',
           scopeId: s.scopeId,
           canEdit: s.canEdit,
+          canComment: s.canEdit || s.canComment !== false,
         })),
       );
     }

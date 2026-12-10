@@ -24,9 +24,12 @@ export interface Access {
   /** null means every List in the workspace. */
   visibleListIds: Set<string> | null;
   editableListIds: Set<string> | null;
+  commentableListIds: Set<string> | null;
   can(p: Permission): boolean;
   require(p: Permission): void;
   canSeeList(listId: string): boolean;
+  /** Guests may comment only where a share allows it; members wherever they can see. */
+  canCommentOnList(listId: string): boolean;
   /** Throws 404 when the List is hidden, 403 when it is visible but not editable. */
   requireList(listId: string, mode: 'read' | 'edit'): void;
   /** requireList, plus a check that the List exists in this workspace. */
@@ -47,15 +50,18 @@ export async function loadAccess(userId: string, workspaceId: string): Promise<A
   const permissions = new Set<string>(rolePermissions(role));
   let visibleListIds: Set<string> | null = null;
   let editableListIds: Set<string> | null = null;
+  let commentableListIds: Set<string> | null = null;
 
   if (isGuest) {
     const shares = await ws.select(guestShares, { where: eq(guestShares.memberId, member.id) });
     visibleListIds = new Set();
     editableListIds = new Set();
+    commentableListIds = new Set();
     const resolved = await resolveShares(ws, shares);
-    for (const { listId, canEdit } of resolved) {
+    for (const { listId, canEdit, canComment } of resolved) {
       visibleListIds.add(listId);
       if (canEdit) editableListIds.add(listId);
+      if (canEdit || canComment) commentableListIds.add(listId);
     }
   }
 
@@ -71,11 +77,13 @@ export async function loadAccess(userId: string, workspaceId: string): Promise<A
     permissions,
     visibleListIds,
     editableListIds,
+    commentableListIds,
     can: (p) => permissions.has(p),
     require(p) {
       if (!permissions.has(p)) throw forbidden();
     },
     canSeeList: (listId) => visibleListIds === null || visibleListIds.has(listId),
+    canCommentOnList: (listId) => commentableListIds === null || commentableListIds.has(listId),
     requireList(listId, mode) {
       if (!access.canSeeList(listId)) throw notFound('List not found');
       if (mode === 'edit' && editableListIds !== null && !editableListIds.has(listId)) throw forbidden();
@@ -93,8 +101,8 @@ export async function loadAccess(userId: string, workspaceId: string): Promise<A
 /** Expands Space and Folder shares into the Lists they contain. */
 async function resolveShares(
   ws: Scoped,
-  shares: { scopeType: string; scopeId: string; canEdit: boolean }[],
-): Promise<{ listId: string; canEdit: boolean }[]> {
+  shares: { scopeType: string; scopeId: string; canEdit: boolean; canComment: boolean }[],
+): Promise<{ listId: string; canEdit: boolean; canComment: boolean }[]> {
   if (shares.length === 0) return [];
   const all = await ws.select(lists, { where: eq(lists.archived, false) });
   const allFolders = await ws.select(folders);
@@ -112,19 +120,23 @@ async function resolveShares(
     return out;
   };
 
-  const result = new Map<string, boolean>();
-  const grant = (listId: string, canEdit: boolean) => result.set(listId, (result.get(listId) ?? false) || canEdit);
+  // Several shares can reach the same List; the most generous wins.
+  const result = new Map<string, { canEdit: boolean; canComment: boolean }>();
+  const grant = (listId: string, s: { canEdit: boolean; canComment: boolean }) => {
+    const prev = result.get(listId);
+    result.set(listId, { canEdit: !!prev?.canEdit || s.canEdit, canComment: !!prev?.canComment || s.canComment || s.canEdit });
+  };
   for (const s of shares) {
     if (s.scopeType === 'list') {
-      if (all.some((l) => l.id === s.scopeId)) grant(s.scopeId, s.canEdit);
+      if (all.some((l) => l.id === s.scopeId)) grant(s.scopeId, s);
     } else if (s.scopeType === 'space') {
-      for (const l of all) if (l.spaceId === s.scopeId) grant(l.id, s.canEdit);
+      for (const l of all) if (l.spaceId === s.scopeId) grant(l.id, s);
     } else if (s.scopeType === 'folder') {
       const fs = descendants(s.scopeId);
-      for (const l of all) if (l.folderId && fs.has(l.folderId)) grant(l.id, s.canEdit);
+      for (const l of all) if (l.folderId && fs.has(l.folderId)) grant(l.id, s);
     }
   }
-  return [...result].map(([listId, canEdit]) => ({ listId, canEdit }));
+  return [...result].map(([listId, r]) => ({ listId, ...r }));
 }
 
 /** Checks that every share points at a real object in this workspace. */

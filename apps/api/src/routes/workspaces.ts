@@ -28,6 +28,8 @@ export function workspaceRoutes(app: FastifyInstance) {
         permissions: [...a.permissions],
         /** For guests, the Lists they may edit tasks in; null for members. */
         editableListIds: a.editableListIds ? [...a.editableListIds] : null,
+        /** For guests, the Lists they may comment in; null for members. */
+        commentableListIds: a.commentableListIds ? [...a.commentableListIds] : null,
       },
     };
   });

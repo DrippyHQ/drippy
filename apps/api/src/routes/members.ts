@@ -126,7 +126,7 @@ export function memberRoutes(app: FastifyInstance) {
     await validateShares(a.ws, shares);
     await a.ws.tx(async (ws) => {
       await ws.delete(guestShares, eq(guestShares.memberId, id));
-      await ws.insertMany(guestShares, shares.map((s) => ({ ...s, memberId: id })));
+      await ws.insertMany(guestShares, shares.map((s) => ({ ...s, canComment: s.canEdit || s.canComment, memberId: id })));
     });
     await record(a, { objectType: 'member', objectId: id, action: 'shares_changed', change: { shares } }, 'members');
     return { shares: await a.ws.select(guestShares, { where: eq(guestShares.memberId, id) }) };
