@@ -19,6 +19,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   guests' avatars. See [Design system](docs/design.md).
 
 ### Added
+- Phone layout: a top bar with a menu button opens the sidebar as a drawer; Board columns snap one at a
+  time as you swipe; the Calendar becomes an agenda of the month's days with tasks; the task panel, page
+  headers and tables fit a narrow screen.
 - Task dependencies: mark a task as waiting on others (any List). The task panel shows "Waiting on" and
   "Blocking", rows show ⧗ with the number of unfinished blockers, and finishing a blocked task asks first.
   Loops are refused. Webhook events `task.dependency_added` and `task.dependency_removed`.

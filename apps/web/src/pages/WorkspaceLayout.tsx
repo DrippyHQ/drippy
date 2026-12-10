@@ -1,6 +1,6 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useDismiss } from '../lib/useDismiss.ts';
-import { Link, Navigate, NavLink, Outlet, useNavigate } from 'react-router';
+import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { del, post, type Folder, type List, type Tree } from '../lib/api.ts';
 import { useCan, useLiveUpdates, useNotifications, useSession, useTree, useWorkspace, useWsId, useWsMutation } from '../lib/queries.ts';
@@ -15,15 +15,30 @@ export function WorkspaceLayout() {
   const session = useSession();
   const workspace = useWorkspace(ws);
   useLiveUpdates(ws);
+  // On phones the sidebar slides in over the page; any navigation closes it.
+  const [navOpen, setNavOpen] = useState(false);
+  const location = useLocation();
+  useEffect(() => setNavOpen(false), [location.pathname, location.search]);
 
   if (session.isLoading || workspace.isLoading) return <div className="center muted">Loading…</div>;
   if (session.error) return <Navigate to={`/login?next=${encodeURIComponent(location.pathname)}`} replace />;
   if (workspace.error) return <Navigate to="/" replace />;
 
   return (
-    <div className="shell">
+    <div className={`shell${navOpen ? ' nav-open' : ''}`}>
       <Sidebar />
+      {navOpen && <div className="nav-scrim" onClick={() => setNavOpen(false)} />}
       <main className="main">
+        <div className="mobile-bar">
+          <button className="icon-btn" onClick={() => setNavOpen(true)} aria-label="Open menu">
+            <Icon name="menu" />
+          </button>
+          <Logo size={20} />
+          <span className="ellipsis grow">{workspace.data?.workspace.name}</span>
+          <Link className="icon-btn" to={`/w/${ws}/inbox`} aria-label="Inbox">
+            <Icon name="inbox" />
+          </Link>
+        </div>
         <VerifyEmailBanner />
         <Outlet />
       </main>

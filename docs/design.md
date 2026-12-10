@@ -19,6 +19,10 @@ so Drippy doesn't read as another dark-sidebar, rainbow-status project tool.
 - **Light and dark:** both themes use the same tokens. The sidebar's theme button saves the choice in
   the browser (`drippy-theme` in `localStorage`); with no choice, Drippy follows the system setting.
   A small script in `index.html` sets the theme before the first paint so dark mode doesn't flash.
+- **Phones (760px and narrower):** a top bar with a menu button opens the sidebar as a drawer over the
+  page; it closes on navigation or a tap outside. Board columns take most of the screen and snap as you
+  swipe, the Calendar shows the month as an agenda of days with tasks, and wide tables scroll sideways.
+  `useMedia(NARROW)` in `lib/useMedia.ts` matches the same breakpoint in components.
 
 ## Tokens
 
