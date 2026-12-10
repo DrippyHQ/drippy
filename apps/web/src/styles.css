@@ -1259,3 +1259,117 @@ code {
 .card-box > p {
   margin: 0;
 }
+
+/* ---------------------------------------------------------------- calendar */
+.calendar {
+  padding: 0 24px 24px;
+}
+.cal-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0 12px;
+}
+.cal-head h2 {
+  font-size: 16px;
+  margin: 0 0 0 8px;
+}
+.cal-body {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+}
+.cal-grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--line);
+  gap: 1px;
+}
+.cal-weekday {
+  background: var(--surface);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-3);
+  text-transform: uppercase;
+  padding: 6px 8px;
+}
+.cal-day {
+  background: var(--surface);
+  min-height: 104px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.cal-day.other {
+  background: var(--paper);
+}
+.cal-day.other .cal-date span {
+  color: var(--ink-3);
+}
+.cal-day.today .cal-date span {
+  background: var(--accent);
+  color: white;
+  border-radius: 999px;
+  padding: 0 6px;
+}
+.cal-day.over,
+.cal-tray.over {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.cal-date {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 600;
+}
+.cal-date .icon-btn {
+  opacity: 0;
+}
+.cal-day:hover .cal-date .icon-btn {
+  opacity: 1;
+}
+.cal-task {
+  display: block;
+  width: 100%;
+  text-align: left;
+  font-size: 12px;
+  padding: 3px 6px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--ink-3);
+  border-radius: 4px;
+  background: var(--surface);
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cal-task:hover {
+  background: var(--line-2);
+}
+.cal-task.done {
+  color: var(--ink-3);
+  text-decoration: line-through;
+}
+.cal-tray {
+  width: 220px;
+  flex: none;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.cal-tray h3 {
+  margin: 0;
+  font-size: 13px;
+}

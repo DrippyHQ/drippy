@@ -44,7 +44,7 @@ Folder deletes everything inside it.
 | `statuses` | Space or List (`scope_type`, `scope_id`) | Ordered workflow states, each with a colour and a category: `todo`, `active` or `done` |
 | `field_defs` | Space or List | Custom fields: `type` and `config` (options for dropdown and labels) |
 | `drips` | Space | Feature toggles: one row per (Space, key) that differs from the default |
-| `views` | List | Saved views: `type` (`list` or `board`) and `config` (filters, sort, group-by, show subtasks) |
+| `views` | List | Saved views: `type` (`list`, `board` or `calendar`) and `config` (filters, sort, group-by, show subtasks) |
 
 **Inheritance: the nearest scope wins.** A List with its own (non-archived) statuses uses them;
 otherwise it uses its Space's. Custom fields add up: a List shows its Space's fields plus its own.

@@ -29,6 +29,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Webhooks: signed (`Drippy-Signature`) JSON events for every change, chosen per webhook, with retries
   for about a day, a delivery log and a ping button. New `integrations.manage` permission for owners
   and admins. `WEBHOOK_ALLOW_PRIVATE` controls private-network targets.
+- Calendar view: tasks on a month grid by due date; drag a task to another day or from the "No due
+  date" tray, and add a task on a day.
 - Admin commands `user:reset-link`, `user:verify-email` and `user:2fa-reset`.
 - CI on GitHub Actions: type check, tests against Postgres 18, and the web build.
 - Documentation in `docs/`: self-hosting, development, architecture, data model, permissions and

@@ -154,7 +154,7 @@ export interface View {
   id: string;
   listId: string;
   name: string;
-  type: 'list' | 'board';
+  type: 'list' | 'board' | 'calendar';
   config: ViewConfig;
 }
 export interface Member {
