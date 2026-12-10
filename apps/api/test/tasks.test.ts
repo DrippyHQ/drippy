@@ -89,3 +89,13 @@ describe('tasks', () => {
     expect(activity.map((x: any) => x.action).sort()).toEqual(['commented', 'created', 'updated']);
   });
 });
+
+describe('views', () => {
+  it('saves list, board and calendar views', async () => {
+    const { view } = await owner.post(`${A.w}/views`, { listId: A.list.id, name: 'Calendar', type: 'calendar' });
+    expect(view.type).toBe('calendar');
+    const { views } = await owner.get(`${A.w}/lists/${A.list.id}/views`);
+    expect(views.map((v: any) => v.type)).toEqual(expect.arrayContaining(['list', 'board', 'calendar']));
+    expect((await owner.req('POST', `${A.w}/views`, { listId: A.list.id, name: 'Gantt', type: 'gantt' })).statusCode).toBe(400);
+  });
+});

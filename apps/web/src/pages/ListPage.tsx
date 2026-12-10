@@ -6,6 +6,7 @@ import { useCan, useListMeta, useMembers, useTasks, useTree, useViews, useWsId, 
 import { applyFilters, groupOptions, groupTasks, sortOptions, sortTasks } from '../lib/viewlogic.ts';
 import { ListView } from '../components/ListView.tsx';
 import { BoardView } from '../components/BoardView.tsx';
+import { CalendarView } from '../components/CalendarView.tsx';
 import { TaskPanel } from '../components/TaskPanel.tsx';
 import { FilterBar } from '../components/FilterBar.tsx';
 
@@ -32,7 +33,7 @@ export function ListPage() {
     await patch(`/w/${ws}/views/${view.id}`, { config: draft[view.id] });
     setDraft((d) => omit(d, view.id));
   });
-  const addView = useWsMutation(ws, async (input: { name: string; type: 'list' | 'board' }) => {
+  const addView = useWsMutation(ws, async (input: { name: string; type: View['type'] }) => {
     const { view: v } = await post<{ view: View }>(`/w/${ws}/views`, {
       listId,
       ...input,
@@ -79,7 +80,7 @@ export function ListPage() {
             }
             title={can('views.manage') ? 'Double-click to delete' : undefined}
           >
-            <span className="tab-icon">{v.type === 'board' ? '▥' : '☰'}</span>
+            <span className="tab-icon">{v.type === 'board' ? '▥' : v.type === 'calendar' ? '▦' : '☰'}</span>
             {v.name}
           </button>
         ))}
@@ -91,6 +92,9 @@ export function ListPage() {
               </button>
               <button className="btn small" onClick={() => (addView.mutate({ name: 'List', type: 'list' }), setAdding(false))}>
                 ☰ List
+              </button>
+              <button className="btn small" onClick={() => (addView.mutate({ name: 'Calendar', type: 'calendar' }), setAdding(false))}>
+                ▦ Calendar
               </button>
               <button className="btn small ghost" onClick={() => setAdding(false)}>
                 Cancel
@@ -105,36 +109,40 @@ export function ListPage() {
 
       <div className="toolbar">
         <FilterBar config={config} meta={meta.data} members={members.data ?? []} onChange={setConfig} />
-        <label className="tool">
-          Group
-          <select value={config.groupBy ?? ''} onChange={(e) => setConfig({ ...config, groupBy: e.target.value || null })}>
-            {groupOptions(meta.data)
-              .filter((o) => view.type === 'list' || o.value !== '')
-              .map((o) => (
+        {view.type !== 'calendar' && (
+          <label className="tool">
+            Group
+            <select value={config.groupBy ?? ''} onChange={(e) => setConfig({ ...config, groupBy: e.target.value || null })}>
+              {groupOptions(meta.data)
+                .filter((o) => view.type === 'list' || o.value !== '')
+                .map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+            </select>
+          </label>
+        )}
+        {view.type !== 'calendar' && (
+          <label className="tool">
+            Sort
+            <select
+              value={config.sort?.field ?? ''}
+              onChange={(e) => setConfig({ ...config, sort: e.target.value ? { field: e.target.value, dir: config.sort?.dir ?? 'asc' } : null })}
+            >
+              {sortOptions(meta.data).map((o) => (
                 <option key={o.value} value={o.value}>
                   {o.label}
                 </option>
               ))}
-          </select>
-        </label>
-        <label className="tool">
-          Sort
-          <select
-            value={config.sort?.field ?? ''}
-            onChange={(e) => setConfig({ ...config, sort: e.target.value ? { field: e.target.value, dir: config.sort?.dir ?? 'asc' } : null })}
-          >
-            {sortOptions(meta.data).map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-          {config.sort && (
-            <button className="icon-btn" onClick={() => setConfig({ ...config, sort: { ...config.sort!, dir: config.sort!.dir === 'asc' ? 'desc' : 'asc' } })}>
-              {config.sort.dir === 'asc' ? '↑' : '↓'}
-            </button>
-          )}
-        </label>
+            </select>
+            {config.sort && (
+              <button className="icon-btn" onClick={() => setConfig({ ...config, sort: { ...config.sort!, dir: config.sort!.dir === 'asc' ? 'desc' : 'asc' } })}>
+                {config.sort.dir === 'asc' ? '↑' : '↓'}
+              </button>
+            )}
+          </label>
+        )}
         {meta.data.drips.subtasks && (
           <label className="tool">
             <input type="checkbox" checked={config.showSubtasks} onChange={(e) => setConfig({ ...config, showSubtasks: e.target.checked })} />
@@ -155,7 +163,9 @@ export function ListPage() {
         )}
       </div>
 
-      {view.type === 'board' ? (
+      {view.type === 'calendar' ? (
+        <CalendarView ws={ws} listId={listId} meta={meta.data} tasks={groups.flatMap((g) => g.tasks)} />
+      ) : view.type === 'board' ? (
         <BoardView ws={ws} listId={listId} meta={meta.data} groups={groups} members={members.data ?? []} manualOrder={!config.sort} />
       ) : (
         <ListView ws={ws} listId={listId} meta={meta.data} groups={groups} members={members.data ?? []} allTasks={tasks.data ?? []} manualOrder={!config.sort && !config.groupBy} />

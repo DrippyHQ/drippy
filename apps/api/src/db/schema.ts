@@ -318,7 +318,7 @@ export const views = pgTable(
     workspaceId: workspaceRef(),
     listId: uuid('list_id').notNull(),
     name: text('name').notNull(),
-    type: text('type', { enum: ['list', 'board'] }).notNull(),
+    type: text('type', { enum: ['list', 'board', 'calendar'] }).notNull(),
     config: jsonb('config').notNull(),
     position: position('position').notNull(),
     createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),

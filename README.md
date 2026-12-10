@@ -1,7 +1,7 @@
 # Drippy
 
 Open-source work management for agencies. Spaces, Folders, Lists and tasks; your own statuses and
-custom fields; List and Board views; built-in roles; and client guests who see only what you share.
+custom fields; List, Board and Calendar views; built-in roles; and client guests who see only what you share.
 Every feature is in this repository. Licensed AGPL-3.0.
 
 ## Run it
@@ -79,7 +79,7 @@ See [docs/admin-commands.md](docs/admin-commands.md).
 ## v1 scope
 
 Workspace › Space › Folder › List › Task with subtasks · tasks in several Lists ·
-statuses and 8 custom field types · List and Board views with filters, sort and grouping ·
+statuses and 8 custom field types · List, Board and Calendar views with filters, sort and grouping ·
 comments and history · four built-in roles · client guests with view or edit access ·
 live updates.
 
@@ -94,7 +94,7 @@ Files: attach files to tasks, stored on a volume or in any S3-compatible bucket.
 Integrations: a REST API with personal API tokens, and signed webhooks with retries, for n8n, Make,
 Zapier or your own code.
 
-Next: a calendar view, CSV import
+Next: CSV import
 and export, Google sign-in.
 
 ## License

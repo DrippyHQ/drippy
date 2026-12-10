@@ -147,14 +147,15 @@ Rules:
 | Method | Path | Body | Permission |
 | --- | --- | --- | --- |
 | GET | `/w/:ws/lists/:id/views` | — | Can see the List |
-| POST | `/w/:ws/views` | `{ listId, name, type: 'list'\|'board', config? }` | `views.manage` |
+| POST | `/w/:ws/views` | `{ listId, name, type: 'list'\|'board'\|'calendar', config? }` | `views.manage` |
 | PATCH | `/w/:ws/views/:id` | `{ name?, config? }` | `views.manage` |
 | DELETE | `/w/:ws/views/:id` | — | `views.manage`. A List keeps at least one view |
 
 `config` is `{ filters: [{ field, op, value? }], sort: { field, dir } | null, groupBy, showSubtasks }`.
 Fields are `title`, `status`, `priority`, `assignee`, `due` or `cf:<fieldId>`; ops are `is`,
 `is_not`, `contains`, `empty`, `not_empty`, `before`, `after`. The web app applies views in the
-browser; the API stores them.
+browser; the API stores them. A `calendar` view places tasks on a month grid by `dueDate` (filters
+apply; grouping and sort do not), with undated tasks in a side tray.
 
 ## People, roles and invites
 

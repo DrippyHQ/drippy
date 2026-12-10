@@ -121,7 +121,7 @@ export type ViewConfig = z.infer<typeof viewConfigSchema>;
 export const createViewSchema = z.object({
   listId: id,
   name: z.string().trim().min(1).max(60),
-  type: z.enum(['list', 'board']),
+  type: z.enum(['list', 'board', 'calendar']),
   config: viewConfigSchema.default({ filters: [], sort: null, groupBy: null, showSubtasks: false }),
 });
 export const updateViewSchema = z.object({
