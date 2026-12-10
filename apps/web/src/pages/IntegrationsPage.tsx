@@ -67,6 +67,18 @@ export function IntegrationsPage() {
       </p>
       <ApiTokens ws={ws} />
       {can('integrations.manage') && <Webhooks ws={ws} />}
+      {can('workspace.manage') && (
+        <div className="card-box">
+          <h2>Export your data</h2>
+          <p className="muted small">
+            Everything in this workspace as one JSON file: Spaces, Lists, tasks, comments, files' details, people and settings. API tokens, invites and
+            webhook secrets are left out. To bring tasks in from Trello, Asana or ClickUp, open a List and choose Import.
+          </p>
+          <a className="btn small" href={`/api/w/${ws}/export`} download>
+            Download workspace export
+          </a>
+        </div>
+      )}
     </div>
   );
 }

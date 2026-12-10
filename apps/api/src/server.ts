@@ -23,6 +23,7 @@ import { liveRoutes } from './routes/live.ts';
 import { inboxRoutes } from './routes/inbox.ts';
 import { attachmentRoutes } from './routes/attachments.ts';
 import { integrationRoutes } from './routes/integrations.ts';
+import { importExportRoutes } from './routes/importExport.ts';
 import multipart from '@fastify/multipart';
 
 declare module 'fastify' {
@@ -120,6 +121,7 @@ export async function buildServer(opts: { logger?: boolean } = {}) {
       inboxRoutes(api);
       attachmentRoutes(api);
       integrationRoutes(api);
+      importExportRoutes(api);
       liveRoutes(api);
     },
     { prefix: '/api' },

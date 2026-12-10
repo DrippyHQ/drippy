@@ -133,6 +133,15 @@ Search is plain `ILIKE` over task titles and descriptions and List names, limite
 can see. It is fast enough for tens of thousands of tasks per workspace; a `pg_trgm` index or full
 text search can come when a workspace outgrows it.
 
+## Import and export
+
+Format readers live in `src/data/importers.ts` and are pure: text in, plain rows out, so a new
+source is one function plus a test. `src/routes/importExport.ts` matches those rows to the List
+(statuses, members, custom fields, parents), reports what it could not match, and inserts
+everything in one transaction in batches of 500. `src/lib/csv.ts` is a small RFC 4180 reader and
+writer, so no CSV dependency is needed. The workspace export reuses `exportWorkspace` from the admin
+commands and strips anything secret.
+
 ## Web app
 
 React 19, React Router and TanStack Query. Each screen reads through hooks in `src/lib/queries.ts`.
