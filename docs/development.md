@@ -55,13 +55,14 @@ Fastify's `inject`, no network needed.
 | `test/permissions.test.ts` | Roles as data, owner safety, invites, client guest visibility and edit rights |
 | `test/tasks.test.ts` | Ordering, custom field validation, status inheritance and remapping, Drips, moving tasks, history |
 | `test/required.test.ts` | Required custom fields on create and on status change |
+| `test/estimates.test.ts` | Time estimates: limits, updates, subtasks, moves, history, guests, Drip |
 | `test/closed.test.ts` | The Closed status: defaults, status-set rules, remapping on edit, reset and move, views, guests, and migration `0002` |
 
 Unit tests need no database and run in milliseconds:
 
 | File | Covers |
 | --- | --- |
-| `packages/shared/src/shared.test.ts` | Status-set rules, view config defaults, custom field value validation, Drips |
+| `packages/shared/src/shared.test.ts` | Status-set rules, view config defaults, custom field values, required fields, durations and estimate totals, Drips |
 | `apps/web/src/lib/viewlogic.test.ts` | What a view shows: hiding closed tasks and their subtasks, filters, sorting, grouping |
 
 Keep view logic in `apps/web/src/lib/viewlogic.ts` (plain functions), not in components, so it can be

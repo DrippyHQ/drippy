@@ -28,6 +28,7 @@ const task = (over: Partial<Task> = {}): Task => {
     statusId: 'todo',
     priority: null,
     dueDate: null,
+    timeEstimate: null,
     assigneeIds: [],
     customValues: {},
     position: `a${seq}`,
@@ -186,6 +187,13 @@ describe('sortTasks', () => {
     const todo2 = task({ position: 'b0' });
     const todo1 = task({ position: 'a0' });
     expect(ids(sortTasks([closed, todo2, todo1], config({ sort: { field: 'status', dir: 'asc' } }), meta()))).toEqual([todo1.id, todo2.id, closed.id]);
+  });
+  it('sorts by time estimate, with tasks without one last', () => {
+    const long = task({ timeEstimate: 600 });
+    const short = task({ timeEstimate: 30 });
+    const none = task();
+    expect(ids(sortTasks([long, none, short], config({ sort: { field: 'estimate', dir: 'asc' } }), meta()))).toEqual([short.id, long.id, none.id]);
+    expect(ids(sortTasks([long, none, short], config({ sort: { field: 'estimate', dir: 'desc' } }), meta()))).toEqual([long.id, short.id, none.id]);
   });
   it('sorts numbers numerically, not as text', () => {
     const ten = task({ customValues: { 'f-num': 10 } });

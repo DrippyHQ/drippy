@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
@@ -8,7 +8,8 @@ import type { ListMeta, Member, Task } from '../lib/api.ts';
 import type { Group } from '../lib/viewlogic.ts';
 import { useCreateTask, useUpdateTask } from '../lib/taskMutations.ts';
 import { useTaskRights } from '../lib/queries.ts';
-import { DueDate, FieldValue, PeoplePicker, PriorityPicker, StatusPill } from './TaskBits.tsx';
+import { subtaskEstimateTotals } from '@drippy/shared';
+import { DueDate, Estimate, FieldValue, PeoplePicker, PriorityPicker, StatusPill } from './TaskBits.tsx';
 import { QuickAdd } from './QuickAdd.tsx';
 
 interface Props {
@@ -30,6 +31,7 @@ export function ListView(props: Props) {
     '120px',
     ...(meta.drips.due_dates ? ['110px'] : []),
     ...(meta.drips.priority ? ['100px'] : []),
+    ...(meta.drips.time_estimates ? ['120px'] : []),
     ...fields.map(() => '150px'),
   ].join(' ');
 
@@ -40,6 +42,7 @@ export function ListView(props: Props) {
         <span>Assignees</span>
         {meta.drips.due_dates && <span>Due</span>}
         {meta.drips.priority && <span>Priority</span>}
+        {meta.drips.time_estimates && <span>Estimate</span>}
         {fields.map((f) => (
           <span key={f.id} className="ellipsis" title={f.required ? `${f.name} (required)` : f.name}>
             {f.name}
@@ -61,6 +64,7 @@ function GroupBlock({ group, ws, listId, meta, members, allTasks, manualOrder, g
   const create = useCreateTask(ws, listId);
   const update = useUpdateTask(ws, listId);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
+  const rollups = useMemo(() => subtaskEstimateTotals(allTasks), [allTasks]);
 
   const onDragEnd = (e: DragEndEvent) => {
     if (!e.over || e.active.id === e.over.id) return;
@@ -104,6 +108,7 @@ function GroupBlock({ group, ws, listId, meta, members, allTasks, manualOrder, g
                   canEdit={rights.edit && !t.linked}
                   draggable={manualOrder && rights.edit && !t.linked}
                   subtaskCount={allTasks.filter((x) => x.parentTaskId === t.id).length}
+                  rollup={rollups.get(t.id)}
                   onChange={(p) => update.mutate({ id: t.id, ...p })}
                 />
               ))}
@@ -147,6 +152,7 @@ function Row({
   canEdit,
   draggable,
   subtaskCount,
+  rollup,
   onChange,
 }: {
   task: Task;
@@ -155,6 +161,7 @@ function Row({
   canEdit: boolean;
   draggable: boolean;
   subtaskCount: number;
+  rollup?: number;
   onChange: (p: Record<string, unknown>) => void;
 }) {
   const [, setParams] = useSearchParams();
@@ -190,6 +197,11 @@ function Row({
       {meta.drips.priority && (
         <span>
           <PriorityPicker value={task.priority} disabled={!canEdit} onChange={(priority) => onChange({ priority })} />
+        </span>
+      )}
+      {meta.drips.time_estimates && (
+        <span>
+          <Estimate value={task.timeEstimate} rollup={rollup} disabled={!canEdit} onChange={(timeEstimate) => onChange({ timeEstimate })} />
         </span>
       )}
       {fields.map((f) => (

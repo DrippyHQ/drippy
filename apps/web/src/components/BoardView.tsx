@@ -1,3 +1,4 @@
+import { formatDuration } from '@drippy/shared';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import {
@@ -169,6 +170,7 @@ function Card({ task, meta, members, overlay }: { task: Task; meta: ListMeta; me
           </span>
         )}
         {meta.drips.due_dates && task.dueDate && <span className={`small ${isOverdue(task.dueDate) && !['done', 'closed'].includes(meta.statuses.find((s) => s.id === task.statusId)?.category ?? '') ? 'overdue' : 'muted'}`}>{formatDue(task.dueDate)}</span>}
+        {meta.drips.time_estimates && task.timeEstimate !== null && <span className="small muted" title="Time estimate">⏱ {formatDuration(task.timeEstimate)}</span>}
         {!!task.commentCount && <span className="small muted">✎ {task.commentCount}</span>}
       </div>
     </div>

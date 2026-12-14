@@ -19,6 +19,8 @@ function valueOf(task: Task, field: string): unknown {
       return task.assigneeIds;
     case 'due':
       return task.dueDate;
+    case 'estimate':
+      return task.timeEstimate;
     case 'title':
       return task.title;
     default:
@@ -186,6 +188,7 @@ export function sortOptions(meta: ListMeta) {
   ];
   if (meta.drips.priority) opts.push({ value: 'priority', label: 'Priority' });
   if (meta.drips.due_dates) opts.push({ value: 'due', label: 'Due date' });
+  if (meta.drips.time_estimates) opts.push({ value: 'estimate', label: 'Time estimate' });
   for (const f of meta.fields) if (['text', 'number', 'date'].includes(f.type)) opts.push({ value: `cf:${f.id}`, label: f.name });
   return opts;
 }

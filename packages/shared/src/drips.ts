@@ -29,6 +29,12 @@ export const DRIPS = [
     defaultEnabled: true,
   },
   {
+    key: 'time_estimates',
+    name: 'Time estimates',
+    description: 'Estimate how long tasks will take. Parents show their subtasks’ total.',
+    defaultEnabled: true,
+  },
+  {
     key: 'custom_fields',
     name: 'Custom fields',
     description: 'Add your own fields to tasks.',

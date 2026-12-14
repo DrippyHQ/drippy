@@ -3,10 +3,10 @@ import { useQueryClient } from '@tanstack/react-query';
 import { del, patch, post, type ListMeta } from '../lib/api.ts';
 import { keys, useListMeta, useMembers, useSession, useTask, useTaskRights, useTree } from '../lib/queries.ts';
 import { useCreateTask, useDeleteTask, useUpdateTask, type TaskPatch } from '../lib/taskMutations.ts';
-import { DueDate, FieldValue, PeoplePicker, PriorityPicker, StatusPill, hue } from './TaskBits.tsx';
+import { DueDate, Estimate, FieldValue, PeoplePicker, PriorityPicker, StatusPill, hue } from './TaskBits.tsx';
 import { QuickAdd } from './QuickAdd.tsx';
 import { initials } from '../lib/viewlogic.ts';
-import { isFilled } from '@drippy/shared';
+import { isFilled, subtaskEstimateTotals } from '@drippy/shared';
 
 export function TaskPanel({
   ws,
@@ -109,6 +109,19 @@ export function TaskPanel({
             <dt>Due</dt>
             <dd>
               <DueDate value={task.dueDate} disabled={!canEdit} onChange={(dueDate) => change({ dueDate })} />
+            </dd>
+          </>
+        )}
+        {m.drips.time_estimates && (
+          <>
+            <dt>Estimate</dt>
+            <dd>
+              <Estimate
+                value={task.timeEstimate}
+                rollup={subtaskEstimateTotals([task, ...subtasks]).get(task.id)}
+                disabled={!canEdit}
+                onChange={(timeEstimate) => change({ timeEstimate })}
+              />
             </dd>
           </>
         )}

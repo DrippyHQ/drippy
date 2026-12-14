@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { isFilled, missingRequired, validateFieldValue } from './fields.ts';
 import { putStatusesSchema, viewConfigSchema, createViewSchema } from './schemas.ts';
 import { DRIPS, resolveDrips } from './drips.ts';
+import { MAX_ESTIMATE_MINUTES, formatDuration, parseDuration, subtaskEstimateTotals } from './duration.ts';
 
 const S = '0190a0b0-0000-7000-8000-000000000001';
 const st = (name: string, category: string) => ({ name, color: '#888888', category });
@@ -134,5 +135,71 @@ describe('required fields', () => {
     expect(missingRequired(fields, {}).map((f) => f.id)).toEqual(['a', 'c', 'd']);
     expect(missingRequired(fields, { a: 'x', c: false, d: 'opt' }).map((f) => f.id)).toEqual(['c']);
     expect(missingRequired(fields, { a: 'x', c: true, d: 'opt' })).toEqual([]);
+  });
+});
+
+describe('durations', () => {
+  it('reads common ways of writing a duration', () => {
+    const cases: [string, number][] = [
+      ['2h', 120],
+      ['2h 30m', 150],
+      ['2h30m', 150],
+      ['2H 30M', 150],
+      ['90m', 90],
+      ['45 min', 45],
+      ['1 hour 15 minutes', 75],
+      ['1.5h', 90],
+      ['1.5', 90],
+      ['3', 180],
+      ['0', 0],
+      ['0.25h', 15],
+      ['  2h  ', 120],
+    ];
+    for (const [text, minutes] of cases) expect(parseDuration(text), text).toBe(minutes);
+  });
+  it('returns null for an empty value', () => {
+    expect(parseDuration('')).toBeNull();
+    expect(parseDuration('   ')).toBeNull();
+  });
+  it('rounds to whole minutes', () => {
+    expect(parseDuration('0.01h')).toBe(1);
+    expect(parseDuration('1.4m')).toBe(1);
+  });
+  it('refuses text it cannot read, unknown units, repeated units and negatives', () => {
+    for (const bad of ['soon', '2 days', '2d', '2h 3h', '-1h', '-2', 'h', '2h tomorrow', '1,5h', '2h-30m']) {
+      expect(() => parseDuration(bad), bad).toThrow();
+    }
+  });
+  it('refuses more than 9,999 hours, and accepts exactly that', () => {
+    expect(parseDuration('9999h')).toBe(MAX_ESTIMATE_MINUTES);
+    expect(() => parseDuration('10000h')).toThrow(/9,999/);
+  });
+  it('formats minutes back to text that parses to the same value', () => {
+    expect(formatDuration(150)).toBe('2h 30m');
+    expect(formatDuration(120)).toBe('2h');
+    expect(formatDuration(45)).toBe('45m');
+    expect(formatDuration(0)).toBe('0m');
+    expect(formatDuration(null)).toBe('');
+    for (const n of [0, 1, 59, 60, 61, 150, 6000]) expect(parseDuration(formatDuration(n))).toBe(n);
+  });
+});
+
+describe('subtask estimate totals', () => {
+  const t = (id: string, parentTaskId: string | null, timeEstimate: number | null) => ({ id, parentTaskId, timeEstimate });
+  it('adds up everything below a task, at any depth, but not the task itself', () => {
+    const totals = subtaskEstimateTotals([t('p', null, 60), t('a', 'p', 30), t('b', 'p', null), t('a1', 'a', 15), t('lone', null, 10)]);
+    expect(totals.get('p')).toBe(45);
+    expect(totals.get('a')).toBe(15);
+    expect(totals.has('lone')).toBe(false);
+    expect(totals.has('a1')).toBe(false);
+  });
+  it('gives 0 when subtasks have no estimates', () => {
+    expect(subtaskEstimateTotals([t('p', null, 60), t('c', 'p', null)]).get('p')).toBe(0);
+  });
+  it('survives a parent loop in bad data', () => {
+    // Loops never come from the API; this only checks it finishes with sane numbers.
+    const totals = subtaskEstimateTotals([t('x', 'y', 10), t('y', 'x', 20)]);
+    for (const v of totals.values()) expect(v).toBeGreaterThanOrEqual(0);
+    expect(totals.size).toBe(2);
   });
 });

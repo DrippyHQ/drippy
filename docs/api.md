@@ -75,7 +75,7 @@ contract for every body below.
 | GET | `/w/:ws/spaces/:id/drips` | — | Members only. `{ drips: { priority: true, … } }` |
 | PUT | `/w/:ws/spaces/:id/drips` | `{ drips: [{ key, enabled }] }` | `settings.manage`. Only the keys sent change |
 
-Drip keys: `priority`, `due_dates`, `subtasks`, `custom_fields`, `multi_list`, `client_guests`
+Drip keys: `priority`, `due_dates`, `subtasks`, `time_estimates`, `custom_fields`, `multi_list`, `client_guests`
 (see [`packages/shared/src/drips.ts`](../packages/shared/src/drips.ts)). The API enforces
 `subtasks` and `multi_list`; the others switch the UI.
 
@@ -85,7 +85,7 @@ Drip keys: `priority`, `due_dates`, `subtasks`, `custom_fields`, `multi_list`, `
 | --- | --- | --- | --- |
 | GET | `/w/:ws/lists/:id/tasks` | — | Can see the List. All tasks and subtasks whose home is this List, plus tasks linked into it (`linked: true`), each with `commentCount` |
 | GET | `/w/:ws/tasks/:id` | — | Can see the task's home List or a List it is linked to. `{ task, subtasks, comments, activity, alsoInListIds }` |
-| POST | `/w/:ws/tasks` | `{ listId, title, parentTaskId?, description?, statusId?, priority?, dueDate?, assigneeIds?, customValues?, afterId?, beforeId? }` | `tasks.create`, or a guest with edit access to the List |
+| POST | `/w/:ws/tasks` | `{ listId, title, parentTaskId?, description?, statusId?, priority?, dueDate?, timeEstimate?, assigneeIds?, customValues?, afterId?, beforeId? }` | `tasks.create`, or a guest with edit access to the List |
 | PATCH | `/w/:ws/tasks/:id` | Any of the create fields, plus `listId` to move it | `tasks.edit`, or a guest with edit access |
 | DELETE | `/w/:ws/tasks/:id` | — | `tasks.delete` (never guests). Deletes its subtasks |
 | POST | `/w/:ws/tasks/:id/lists` | `{ listId }` | Edit access to both Lists, and `multi_list` on for the target Space |
@@ -95,6 +95,8 @@ Rules:
 
 - `statusId` must belong to the List's statuses. Omitted on create, the first status that is not
   `closed` is used.
+- `timeEstimate` is whole minutes (0 to 9,999 hours), or `null`. Parents do not store their
+  subtasks' total; clients add it up (`subtaskEstimateTotals` in `packages/shared`).
 - `assigneeIds` must be members of the workspace.
 - `customValues` is merged into the task's values; `null` removes one. Each value is validated
   against its field (see [Data model](data-model.md#custom-field-types)).

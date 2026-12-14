@@ -1091,3 +1091,29 @@ code {
   justify-content: space-between;
   gap: 8px;
 }
+
+/* ---------------------------------------------------------------- time estimates */
+.estimate {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.bare-input {
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  width: 100%;
+  min-width: 0;
+  padding: 2px 4px;
+  border-radius: 4px;
+}
+.bare-input:hover:not(:disabled),
+.bare-input:focus {
+  background: var(--line-2);
+  outline: none;
+}
+.rollup {
+  white-space: nowrap;
+}

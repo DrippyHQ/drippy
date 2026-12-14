@@ -111,6 +111,8 @@ export interface Task {
   statusId: string;
   priority: Priority | null;
   dueDate: string | null;
+  /** Whole minutes. */
+  timeEstimate: number | null;
   assigneeIds: string[];
   customValues: Record<string, unknown>;
   position: string;

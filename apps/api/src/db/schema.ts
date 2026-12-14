@@ -7,6 +7,7 @@ import {
   boolean,
   jsonb,
   date,
+  integer,
   index,
   uniqueIndex,
   primaryKey,
@@ -314,6 +315,8 @@ export const tasks = pgTable(
     statusId: uuid('status_id').notNull(),
     priority: text('priority', { enum: ['urgent', 'high', 'normal', 'low'] }),
     dueDate: date('due_date'),
+    /** Whole minutes. Parents show their subtasks' total next to their own. */
+    timeEstimate: integer('time_estimate'),
     assigneeIds: uuid('assignee_ids').array().notNull().default(sql`'{}'::uuid[]`),
     customValues: jsonb('custom_values').$type<Record<string, unknown>>().notNull().default({}),
     position: position('position').notNull(),

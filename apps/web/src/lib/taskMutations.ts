@@ -8,6 +8,7 @@ export interface TaskPatch {
   statusId?: string;
   priority?: Task['priority'];
   dueDate?: string | null;
+  timeEstimate?: number | null;
   assigneeIds?: string[];
   customValues?: Record<string, unknown>;
   listId?: string;

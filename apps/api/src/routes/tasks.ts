@@ -174,6 +174,7 @@ export function taskRoutes(app: FastifyInstance) {
       statusId,
       priority: body.priority ?? null,
       dueDate: body.dueDate ?? null,
+      timeEstimate: body.timeEstimate ?? null,
       assigneeIds: body.assigneeIds ?? [],
       customValues,
       position: await positionFor(a.ws, body.listId, body.afterId, body.beforeId, parentTaskId),
@@ -200,7 +201,7 @@ export function taskRoutes(app: FastifyInstance) {
 
     const patch: Partial<typeof tasks.$inferInsert> = { updatedAt: new Date() };
     const change: Record<string, unknown> = {};
-    for (const k of ['title', 'description', 'priority', 'dueDate', 'assigneeIds'] as const) {
+    for (const k of ['title', 'description', 'priority', 'dueDate', 'timeEstimate', 'assigneeIds'] as const) {
       if (body[k] !== undefined) {
         (patch as Record<string, unknown>)[k] = body[k];
         change[k] = body[k];

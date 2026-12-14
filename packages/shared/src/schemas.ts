@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { ALL_PERMISSIONS } from './permissions.ts';
 import { FIELD_TYPES, fieldConfigSchema } from './fields.ts';
 import { DRIP_KEYS } from './drips.ts';
+import { MAX_ESTIMATE_MINUTES } from './duration.ts';
 
 const name = z.string().trim().min(1).max(120);
 const id = z.uuid();
@@ -66,6 +67,9 @@ export const putDripsSchema = z.object({
 export const PRIORITIES = ['urgent', 'high', 'normal', 'low'] as const;
 export type Priority = (typeof PRIORITIES)[number];
 
+/** Whole minutes, up to 9,999 hours. */
+const timeEstimate = z.number().int().min(0).max(MAX_ESTIMATE_MINUTES);
+
 export const createTaskSchema = z.object({
   listId: id,
   parentTaskId: id.nullable().optional(),
@@ -74,6 +78,7 @@ export const createTaskSchema = z.object({
   statusId: id.optional(),
   priority: z.enum(PRIORITIES).nullable().optional(),
   dueDate: z.iso.date().nullable().optional(),
+  timeEstimate: timeEstimate.nullable().optional(),
   assigneeIds: z.array(id).max(50).optional(),
   customValues: z.record(z.string(), z.unknown()).optional(),
   /** Put the new task between these two tasks; omit both to add at the end. */
@@ -86,6 +91,7 @@ export const updateTaskSchema = z.object({
   statusId: id.optional(),
   priority: z.enum(PRIORITIES).nullable().optional(),
   dueDate: z.iso.date().nullable().optional(),
+  timeEstimate: timeEstimate.nullable().optional(),
   assigneeIds: z.array(id).max(50).optional(),
   /** Merged into the existing values; null removes one. */
   customValues: z.record(z.string(), z.unknown()).optional(),

@@ -16,6 +16,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   List and Board views unless the view's new "Closed" option is on.
 - Required custom fields: a task needs a value for them when it is created and whenever its
   status changes. Quick-add asks for them. Migration `0003_required_fields`.
+- Time estimates (the "Time estimates" Drip, on by default): type `2h 30m`, `90m` or `1.5`. Parents
+  show their subtasks' total next to their own. Shown in List, Board and the task panel, and
+  sortable. Migration `0004_time_estimates`.
 - Unit tests for `packages/shared` and the web app's view logic (`pnpm test` runs them).
 
 ### Changed

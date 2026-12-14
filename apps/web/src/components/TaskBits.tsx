@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { formatDuration, parseDuration } from '@drippy/shared';
 import type { FieldDef, Member, Priority, Status } from '../lib/api.ts';
 import { PRIORITY_META, formatDue, initials, isOverdue } from '../lib/viewlogic.ts';
 
@@ -112,6 +113,55 @@ export function PeoplePicker({
             </label>
           ))}
         </div>
+      )}
+    </span>
+  );
+}
+
+/**
+ * A time estimate: type "2h 30m", "90m" or "1.5". `rollup` is the subtasks'
+ * total, shown next to the task's own estimate.
+ */
+export function Estimate({
+  value,
+  rollup,
+  onChange,
+  disabled,
+}: {
+  value: number | null;
+  rollup?: number;
+  onChange: (minutes: number | null) => void;
+  disabled?: boolean;
+}) {
+  const [text, setText] = useState<string | null>(null);
+  const commit = () => {
+    if (text === null) return;
+    try {
+      const minutes = parseDuration(text);
+      if (minutes !== value) onChange(minutes);
+    } catch (e) {
+      alert((e as Error).message);
+    }
+    setText(null);
+  };
+  return (
+    <span className="estimate" onClick={(e) => e.stopPropagation()}>
+      <input
+        className="bare-input"
+        placeholder={disabled ? '—' : 'e.g. 2h 30m'}
+        disabled={disabled}
+        value={text ?? formatDuration(value)}
+        onChange={(e) => setText(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+          if (e.key === 'Escape') setText(null);
+        }}
+      />
+      {!!rollup && (
+        <span className="muted small rollup" title={`Subtasks add ${formatDuration(rollup)}; ${formatDuration((value ?? 0) + rollup)} in all`}>
+          +{formatDuration(rollup)}
+        </span>
       )}
     </span>
   );
