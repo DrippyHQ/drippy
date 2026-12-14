@@ -44,7 +44,7 @@ function attacks(w: string) {
     ['GET', `${w}/lists/${A.list.id}/views`],
     ['GET', `${w}/statuses?scopeType=space&scopeId=${A.space.id}`],
     ['GET', `${w}/fields?scopeType=space&scopeId=${A.space.id}`],
-    ['PUT', `${w}/statuses`, { scopeType: 'space', scopeId: A.space.id, statuses: [{ name: 'x', color: '#000000', category: 'todo' }] }],
+    ['PUT', `${w}/statuses`, { scopeType: 'space', scopeId: A.space.id, statuses: [{ name: 'x', color: '#000000', category: 'todo' }, { name: 'y', color: '#000000', category: 'closed' }] }],
     ['DELETE', `${w}/lists/${A.list.id}/statuses`],
     ['POST', `${w}/fields`, { scopeType: 'space', scopeId: A.space.id, name: 'x', type: 'text' }],
     ['PATCH', `${w}/fields/${A.field.id}`, { name: 'pwned' }],

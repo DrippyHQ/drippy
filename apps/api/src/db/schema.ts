@@ -238,7 +238,7 @@ export const statuses = pgTable(
     scopeId: uuid('scope_id').notNull(),
     name: text('name').notNull(),
     color: text('color').notNull(),
-    category: text('category', { enum: ['todo', 'active', 'done'] }).notNull(),
+    category: text('category', { enum: ['todo', 'active', 'done', 'closed'] }).notNull(),
     position: position('position').notNull(),
     /** Removed statuses are kept so old tasks still point at something. */
     archived: boolean('archived').notNull().default(false),

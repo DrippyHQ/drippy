@@ -66,7 +66,7 @@ contract for every body below.
 | --- | --- | --- | --- |
 | GET | `/w/:ws/lists/:id/meta` | — | Can see the List. `{ list, space, statuses, statusesInherited, fields, drips }`: everything that applies to the List |
 | GET | `/w/:ws/statuses?scopeType=space\|list&scopeId=` | — | Members, or guests for a visible List. Only statuses defined directly on that scope |
-| PUT | `/w/:ws/statuses` | `{ scopeType, scopeId, statuses: [{ id?, name, color, category }] }` | `settings.manage`. Replaces the ordered set; include `id` to keep a status, omit it to add one |
+| PUT | `/w/:ws/statuses` | `{ scopeType, scopeId, statuses: [{ id?, name, color, category }] }` | `settings.manage`. Replaces the ordered set; include `id` to keep a status, omit it to add one. Exactly one status must be `closed`, and not the first |
 | DELETE | `/w/:ws/lists/:id/statuses` | — | `settings.manage`. The List goes back to its Space's statuses |
 | GET | `/w/:ws/fields?scopeType=&scopeId=` | — | Members only |
 | POST | `/w/:ws/fields` | `{ scopeType, scopeId, name, type, config? }` | `settings.manage` |
@@ -93,13 +93,14 @@ Drip keys: `priority`, `due_dates`, `subtasks`, `custom_fields`, `multi_list`, `
 
 Rules:
 
-- `statusId` must belong to the List's statuses. Omitted on create, the first status is used.
+- `statusId` must belong to the List's statuses. Omitted on create, the first status that is not
+  `closed` is used.
 - `assigneeIds` must be members of the workspace.
 - `customValues` is merged into the task's values; `null` removes one. Each value is validated
   against its field (see [Data model](data-model.md#custom-field-types)).
 - A subtask must be in its parent's List, and subtasks cannot have subtasks.
 - Moving a task to another List (`listId`) moves its subtasks too, and remaps statuses that do not
-  exist in the new List.
+  exist in the new List: same name, then same category (a closed task stays closed).
 
 ## Comments
 
@@ -118,7 +119,7 @@ Rules:
 | PATCH | `/w/:ws/views/:id` | `{ name?, config? }` | `views.manage` |
 | DELETE | `/w/:ws/views/:id` | — | `views.manage`. A List keeps at least one view |
 
-`config` is `{ filters: [{ field, op, value? }], sort: { field, dir } | null, groupBy, showSubtasks }`.
+`config` is `{ filters: [{ field, op, value? }], sort: { field, dir } | null, groupBy, showSubtasks, showClosed }`.
 Fields are `title`, `status`, `priority`, `assignee`, `due` or `cf:<fieldId>`; ops are `is`,
 `is_not`, `contains`, `empty`, `not_empty`, `before`, `after`. The web app applies views in the
 browser; the API stores them.

@@ -169,7 +169,7 @@ function Card({ task, meta, members, overlay }: { task: Task; meta: ListMeta; me
             ⚑
           </span>
         )}
-        {meta.drips.due_dates && task.dueDate && <span className={`small ${isOverdue(task.dueDate) && meta.statuses.find((s) => s.id === task.statusId)?.category !== 'done' ? 'overdue' : 'muted'}`}>{formatDue(task.dueDate)}</span>}
+        {meta.drips.due_dates && task.dueDate && <span className={`small ${isOverdue(task.dueDate) && !['done', 'closed'].includes(meta.statuses.find((s) => s.id === task.statusId)?.category ?? '') ? 'overdue' : 'muted'}`}>{formatDue(task.dueDate)}</span>}
         {!!task.commentCount && <span className="small muted">✎ {task.commentCount}</span>}
       </div>
     </div>

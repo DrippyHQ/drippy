@@ -11,10 +11,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `drippy admin` operator commands (`health`, `workspace:list|get|create|status|plan|export|import|delete`)
   run from the container, with no HTTP route. See `docs/admin-commands.md`.
 - Workspace `status` (`active`, `read_only`, `suspended`) and plan limits on members and guests.
+- A `closed` status category. Every status set has exactly one Closed status (migration
+  `0002_closed_status` adds it to existing sets). Closed tasks, and their subtasks, are hidden from
+  List and Board views unless the view's new "Closed" option is on.
+- Unit tests for `packages/shared` and the web app's view logic (`pnpm test` runs them).
 
 ### Changed
 - The repository moved to [DrippyHQ/drippy](https://github.com/DrippyHQ/drippy).
 - Guests can no longer list a workspace's roles or a Space's Drips (`404`).
+- New tasks never default to the Closed status. A task moved to another List keeps a status of
+  the same name, then the same category, instead of falling back to the first status.
 
 ## [0.1.0] - 2026-12-09
 

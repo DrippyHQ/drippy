@@ -36,7 +36,7 @@ pnpm --filter @drippy/api dev:worker
 | Command | What it does |
 | --- | --- |
 | `pnpm dev` | API and web app with reload |
-| `pnpm test` | API integration tests (needs the `db` container) |
+| `pnpm test` | Unit tests for `packages/shared` and `apps/web`, and API integration tests (need the `db` container) |
 | `pnpm typecheck` | Type-checks every package |
 | `pnpm build` | Builds the web app |
 | `pnpm db:generate` | Writes a migration from schema changes |
@@ -54,6 +54,17 @@ Fastify's `inject`, no network needed.
 | `test/isolation.test.ts` | Every route against another workspace's ids; database-level foreign keys; guard rails on the code |
 | `test/permissions.test.ts` | Roles as data, owner safety, invites, client guest visibility and edit rights |
 | `test/tasks.test.ts` | Ordering, custom field validation, status inheritance and remapping, Drips, moving tasks, history |
+| `test/closed.test.ts` | The Closed status: defaults, status-set rules, remapping on edit, reset and move, views, guests, and migration `0002` |
+
+Unit tests need no database and run in milliseconds:
+
+| File | Covers |
+| --- | --- |
+| `packages/shared/src/shared.test.ts` | Status-set rules, view config defaults, custom field value validation, Drips |
+| `apps/web/src/lib/viewlogic.test.ts` | What a view shows: hiding closed tasks and their subtasks, filters, sorting, grouping |
+
+Keep view logic in `apps/web/src/lib/viewlogic.ts` (plain functions), not in components, so it can be
+tested this way.
 
 Add a test with every behaviour change. Any new route goes into the `attacks()` list in the
 isolation test.

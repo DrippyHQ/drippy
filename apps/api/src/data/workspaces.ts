@@ -21,9 +21,10 @@ export const DEFAULT_STATUSES = [
   { name: 'In progress', color: '#2f80ed', category: 'active' as const },
   { name: 'With client', color: '#e2a03f', category: 'active' as const },
   { name: 'Done', color: '#27ae60', category: 'done' as const },
+  { name: 'Closed', color: '#5f6b7a', category: 'closed' as const },
 ];
 
-export const DEFAULT_VIEW_CONFIG = { filters: [], sort: null, groupBy: null, showSubtasks: false };
+export const DEFAULT_VIEW_CONFIG = { filters: [], sort: null, groupBy: null, showSubtasks: false, showClosed: false };
 
 /** Creates a Space with the default statuses. */
 export async function createSpace(ws: Scoped, input: { name: string; color?: string; position: string }) {

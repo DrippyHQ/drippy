@@ -99,6 +99,7 @@ function StatusEditor({ ws, scopeType, scopeId }: { ws: string; scopeType: 'spac
               { name: 'To do', color: '#8a94a6', category: 'todo' },
               { name: 'In progress', color: '#2f80ed', category: 'active' },
               { name: 'Done', color: '#27ae60', category: 'done' },
+              { name: 'Closed', color: '#5f6b7a', category: 'closed' },
             ])
           }
         >
@@ -117,6 +118,7 @@ function StatusEditor({ ws, scopeType, scopeId }: { ws: string; scopeType: 'spac
             <option value="todo">Not started</option>
             <option value="active">In progress</option>
             <option value="done">Done</option>
+            <option value="closed">Closed (hidden)</option>
           </select>
           <button className="icon-btn" disabled={i === 0} onClick={() => move(i, -1)}>
             ↑

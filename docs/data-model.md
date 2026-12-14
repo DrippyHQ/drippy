@@ -40,10 +40,10 @@ Folder deletes everything inside it.
 
 | Table | Attached to | Purpose |
 | --- | --- | --- |
-| `statuses` | Space or List (`scope_type`, `scope_id`) | Ordered workflow states, each with a colour and a category: `todo`, `active` or `done` |
+| `statuses` | Space or List (`scope_type`, `scope_id`) | Ordered workflow states, each with a colour and a category: `todo`, `active`, `done` or `closed` |
 | `field_defs` | Space or List | Custom fields: `type` and `config` (options for dropdown and labels) |
 | `drips` | Space | Feature toggles: one row per (Space, key) that differs from the default |
-| `views` | List | Saved views: `type` (`list` or `board`) and `config` (filters, sort, group-by, show subtasks) |
+| `views` | List | Saved views: `type` (`list` or `board`) and `config` (filters, sort, group-by, show subtasks, show closed) |
 
 **Inheritance: the nearest scope wins.** A List with its own (non-archived) statuses uses them;
 otherwise it uses its Space's. Custom fields add up: a List shows its Space's fields plus its own.
@@ -52,7 +52,11 @@ When a status set changes, tasks whose status no longer applies move to the clos
 name, then same category, then the first status. Removed statuses are archived, not deleted, so
 history still resolves.
 
-New Spaces get four statuses: To do, In progress, With client, Done. New Lists get a List view
+Every status set has exactly one `closed` status, and it cannot be first. Closed means finished
+and hidden: views leave closed tasks (and everything under them) out unless "Show closed" is on.
+`done` tasks stay visible.
+
+New Spaces get five statuses: To do, In progress, With client, Done, Closed. New Lists get a List view
 and a Board view grouped by status.
 
 ## Work

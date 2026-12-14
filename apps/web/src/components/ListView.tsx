@@ -161,7 +161,7 @@ function Row({
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: task.id, disabled: !draggable });
   const status = meta.statuses.find((s) => s.id === task.statusId);
   const fields = meta.drips.custom_fields ? meta.fields : [];
-  const done = status?.category === 'done';
+  const done = status?.category === 'done' || status?.category === 'closed';
   return (
     <div
       ref={setNodeRef}

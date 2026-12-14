@@ -3,7 +3,7 @@ import { useParams, useSearchParams } from 'react-router';
 import type { ViewConfig } from '@drippy/shared';
 import { patch, post, del, type View } from '../lib/api.ts';
 import { useCan, useListMeta, useMembers, useTasks, useTree, useViews, useWsId, useWsMutation } from '../lib/queries.ts';
-import { applyFilters, groupOptions, groupTasks, sortOptions, sortTasks } from '../lib/viewlogic.ts';
+import { buildGroups, groupOptions, sortOptions } from '../lib/viewlogic.ts';
 import { ListView } from '../components/ListView.tsx';
 import { BoardView } from '../components/BoardView.tsx';
 import { TaskPanel } from '../components/TaskPanel.tsx';
@@ -36,18 +36,15 @@ export function ListPage() {
     const { view: v } = await post<{ view: View }>(`/w/${ws}/views`, {
       listId,
       ...input,
-      config: { filters: [], sort: null, groupBy: input.type === 'board' ? 'status' : null, showSubtasks: false },
+      config: { filters: [], sort: null, groupBy: input.type === 'board' ? 'status' : null, showSubtasks: false, showClosed: false },
     });
     setParams((p) => (p.set('view', v.id), p));
   });
   const removeView = useWsMutation(ws, (id: string) => del(`/w/${ws}/views/${id}`));
 
   const groups = useMemo(() => {
-    if (!meta.data || !tasks.data || !config) return [];
-    const top = config.showSubtasks ? tasks.data : tasks.data.filter((t) => !t.parentTaskId);
-    const sorted = sortTasks(applyFilters(top, config), config, meta.data);
-    const groupBy = view?.type === 'board' ? (config.groupBy ?? 'status') : config.groupBy;
-    return groupTasks(sorted, groupBy, meta.data, members.data ?? []);
+    if (!meta.data || !tasks.data || !config || !view) return [];
+    return buildGroups(tasks.data, config, view.type, meta.data, members.data ?? []);
   }, [meta.data, tasks.data, config, view?.type, members.data]);
 
   if (meta.error) return <div className="empty">{(meta.error as Error).message}</div>;
@@ -141,6 +138,10 @@ export function ListPage() {
             Subtasks
           </label>
         )}
+        <label className="tool">
+          <input type="checkbox" checked={!!config.showClosed} onChange={(e) => setConfig({ ...config, showClosed: e.target.checked })} />
+          Closed
+        </label>
         {dirty && (
           <span className="tool">
             {can('views.manage') && (

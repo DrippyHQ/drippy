@@ -162,7 +162,7 @@ export function TaskPanel({
 
       {m.drips.subtasks && !task.parentTaskId && (
         <section className="panel-section">
-          <h3>Subtasks {subtasks.length > 0 && <span className="muted small">{subtasks.filter((s) => m.statuses.find((x) => x.id === s.statusId)?.category === 'done').length}/{subtasks.length}</span>}</h3>
+          <h3>Subtasks {subtasks.length > 0 && <span className="muted small">{subtasks.filter((s) => ['done', 'closed'].includes(m.statuses.find((x) => x.id === s.statusId)?.category ?? '')).length}/{subtasks.length}</span>}</h3>
           {subtasks.map((s) => (
             <div key={s.id} className="subtask">
               <StatusPill

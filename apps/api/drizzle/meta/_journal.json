@@ -15,6 +15,13 @@
       "when": 1796818696777,
       "tag": "0001_workspace_operator_fields",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797228049011,
+      "tag": "0002_closed_status",
+      "breakpoints": true
     }
   ]
 }

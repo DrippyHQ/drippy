@@ -26,7 +26,8 @@ export const updateFolderSchema = z.object({ name: name.optional(), archived: z.
 export const createListSchema = z.object({ name, spaceId: id, folderId: id.nullable().optional() });
 export const updateListSchema = z.object({ name: name.optional(), archived: z.boolean().optional() });
 
-export const STATUS_CATEGORIES = ['todo', 'active', 'done'] as const;
+/** `closed` is finished and hidden from views unless they show closed tasks. Every set has exactly one. */
+export const STATUS_CATEGORIES = ['todo', 'active', 'done', 'closed'] as const;
 export type StatusCategory = (typeof STATUS_CATEGORIES)[number];
 export const scopeSchema = z.object({ scopeType: z.enum(['space', 'list']), scopeId: id });
 export const statusInputSchema = z.object({
@@ -36,7 +37,14 @@ export const statusInputSchema = z.object({
   category: z.enum(STATUS_CATEGORIES),
 });
 /** Replaces the whole ordered set of statuses for one Space or List. */
-export const putStatusesSchema = scopeSchema.extend({ statuses: z.array(statusInputSchema).min(1).max(30) });
+export const putStatusesSchema = scopeSchema.extend({
+  statuses: z
+    .array(statusInputSchema)
+    .min(2)
+    .max(30)
+    .refine((s) => s.filter((x) => x.category === 'closed').length === 1, 'A status set needs exactly one Closed status')
+    .refine((s) => s[0]!.category !== 'closed', 'The first status cannot be Closed'),
+});
 
 export const createFieldSchema = scopeSchema.extend({
   name: z.string().trim().min(1).max(60),
@@ -101,13 +109,14 @@ export const viewConfigSchema = z.object({
   sort: z.object({ field: z.string().max(60), dir: z.enum(['asc', 'desc']) }).nullable().default(null),
   groupBy: z.string().max(60).nullable().default(null),
   showSubtasks: z.boolean().default(false),
+  showClosed: z.boolean().default(false),
 });
 export type ViewConfig = z.infer<typeof viewConfigSchema>;
 export const createViewSchema = z.object({
   listId: id,
   name: z.string().trim().min(1).max(60),
   type: z.enum(['list', 'board']),
-  config: viewConfigSchema.default({ filters: [], sort: null, groupBy: null, showSubtasks: false }),
+  config: viewConfigSchema.default({ filters: [], sort: null, groupBy: null, showSubtasks: false, showClosed: false }),
 });
 export const updateViewSchema = z.object({
   name: z.string().trim().min(1).max(60).optional(),

@@ -10,7 +10,7 @@ import {
   type Permission,
 } from '@drippy/shared';
 import { access, parse } from '../server.ts';
-import { activity, comments, lists, members, taskLists, tasks } from '../db/schema.ts';
+import { activity, comments, lists, members, statuses, taskLists, tasks } from '../db/schema.ts';
 import { between, atEnd } from '../lib/position.ts';
 import { badRequest, forbidden, notFound } from '../lib/errors.ts';
 import { listMeta, remapTaskStatuses } from '../data/meta.ts';
@@ -152,7 +152,7 @@ export function taskRoutes(app: FastifyInstance) {
       if (!parent || parent.listId !== body.listId) throw badRequest('Parent task must be in the same List');
       if (parent.parentTaskId) throw badRequest('Subtasks cannot have their own subtasks');
     }
-    const statusId = body.statusId ?? meta.statuses[0]?.id;
+    const statusId = body.statusId ?? meta.statuses.find((s) => s.category !== 'closed')?.id;
     if (!statusId || !meta.statuses.some((s) => s.id === statusId)) throw badRequest('Status does not belong to this List');
     await checkAssignees(a.ws, body.assigneeIds);
 
@@ -202,7 +202,13 @@ export function taskRoutes(app: FastifyInstance) {
       patch.statusId = body.statusId;
       change.statusId = body.statusId;
     } else if (moving && !meta.statuses.some((s) => s.id === task.statusId)) {
-      patch.statusId = meta.statuses[0]!.id;
+      // Closest match in the new List: same name, then same category (a closed task stays closed).
+      const old = await a.ws.one(statuses, eq(statuses.id, task.statusId));
+      patch.statusId = (
+        meta.statuses.find((s) => old && s.name.toLowerCase() === old.name.toLowerCase()) ??
+        meta.statuses.find((s) => old && s.category === old.category) ??
+        meta.statuses[0]!
+      ).id;
     }
     if (body.customValues) {
       patch.customValues = await cleanCustomValues(meta, body.customValues, task.customValues);

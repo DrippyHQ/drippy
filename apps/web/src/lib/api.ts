@@ -81,7 +81,7 @@ export interface Status {
   id: string;
   name: string;
   color: string;
-  category: 'todo' | 'active' | 'done';
+  category: 'todo' | 'active' | 'done' | 'closed';
   scopeType: 'space' | 'list';
 }
 export interface FieldDef {
