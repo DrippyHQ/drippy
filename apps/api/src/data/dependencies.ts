@@ -45,7 +45,7 @@ export async function openBlockerCounts(a: Access, taskIds: string[]) {
   const rows = await a.ws.raw
     .select({ taskId: taskDependencies.taskId, category: statuses.category })
     .from(taskDependencies)
-    .innerJoin(tasks, and(eq(tasks.workspaceId, taskDependencies.workspaceId), eq(tasks.id, taskDependencies.dependsOnId)))
+    .innerJoin(tasks, and(a.ws.inWs(tasks), eq(tasks.id, taskDependencies.dependsOnId)))
     .innerJoin(statuses, and(eq(statuses.workspaceId, tasks.workspaceId), eq(statuses.id, tasks.statusId)))
     .where(a.ws.inWs(taskDependencies, inArray(taskDependencies.taskId, taskIds)));
   for (const r of rows) if (r.category !== 'done') counts.set(r.taskId, (counts.get(r.taskId) ?? 0) + 1);

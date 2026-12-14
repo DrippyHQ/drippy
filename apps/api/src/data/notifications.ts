@@ -121,7 +121,9 @@ export async function unreadCount(a: Access) {
   const [row] = await a.ws.raw
     .select({ n: sql<number>`count(*)::int` })
     .from(notifications)
-    .where(a.ws.inWs(notifications, and(eq(notifications.userId, a.userId), isNull(notifications.readAt))));
+    .innerJoin(tasks, and(eq(tasks.id, notifications.taskId), a.ws.inWs(tasks)))
+    .where(a.ws.inWs(notifications, and(eq(notifications.userId, a.userId), isNull(notifications.readAt),
+      a.visibleListIds ? inArray(tasks.listId, [...a.visibleListIds]) : undefined)));
   return row?.n ?? 0;
 }
 

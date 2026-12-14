@@ -159,6 +159,7 @@ async function referencedUserIds(client: { query: typeof pool.query }, workspace
      union select user_id from notifications where workspace_id = $1
      union select created_by from task_dependencies where workspace_id = $1 and created_by is not null
      union select user_id from time_entries where workspace_id = $1 and user_id is not null
+     union select user_id from personal_tasks where workspace_id = $1
      union select user_id from task_followers where workspace_id = $1
      union select actor_id from notifications where workspace_id = $1 and actor_id is not null`,
     [workspaceId],
@@ -182,6 +183,8 @@ export async function exportWorkspace(workspaceId: string, opts: { withCredentia
     const workspace = await one(`select row_to_json(t) as j from workspaces t where id = $1`, [workspaceId]);
     const tables: WorkspaceExport['tables'] = {};
     for (const name of TABLE_ORDER) {
+      // Reading history and reminders stay out of shared downloads.
+      if (name === 'personal_tasks' && !opts.withCredentials) continue;
       tables[name] = await one(`select coalesce(json_agg(t), '[]'::json) as j from "${name}" t where workspace_id = $1`, [workspaceId]);
     }
     const ids = await referencedUserIds(client, workspaceId);
@@ -255,6 +258,8 @@ export async function importWorkspace(data: WorkspaceExport) {
     await insert('workspaces', [data.workspace]);
     for (const name of TABLE_ORDER) {
       const rows = tables[name] ?? [];
+      // json_populate_recordset supplies null for columns missing in older exports.
+      if (name === 'tasks') for (const row of rows) row.checklist ??= [];
       if (rows.length) await insert(name, rows);
     }
     await client.query('commit');

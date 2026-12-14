@@ -118,19 +118,29 @@ Drip keys: `priority`, `due_dates`, `subtasks`, `tags`, `dependencies`, `time_es
 
 | Method | Path | Body | Permission |
 | --- | --- | --- | --- |
+| GET | `/w/:ws/my-work` | — | Open assignments, favorites, daily focus, reminders and recent tasks in visible, active home Lists and Spaces |
+| PATCH | `/w/:ws/tasks/:id/personal` | `{ favorite?, opened?: true, focusDate?, remindAt? }` | Task reader, caller's settings only. Use a calendar date for focus and a UTC ISO timestamp for reminders. Null clears either |
+| GET | `/w/:ws/trash` | — | Members with `tasks.delete`. Returns deleted roots with `trashedAt` |
+| POST | `/w/:ws/trash/:id/restore` | — | Members with `tasks.delete`. Restores a root and its tree. A missing or moved parent leaves the restored root at top level |
 | GET | `/w/:ws/lists/:id/tasks` | — | Can see the List. All tasks and subtasks whose home is this List, plus tasks linked into it (`linked: true`), each with `commentCount`, `openBlockers` (unfinished tasks it waits on) and `timeSeconds` (time logged; always 0 for guests) |
 | GET | `/w/:ws/tasks/:id` | — | Can see the task's home List or a List it is linked to. `{ task, subtasks, comments, activity, alsoInListIds, attachments, blockedBy, blocking }` (`blockedBy`/`blocking`: `[{ id, title, listId, statusId, dueDate, done }]`, only tasks the caller can see) |
-| POST | `/w/:ws/tasks` | `{ listId, title, parentTaskId?, description?, statusId?, priority?, dueDate?, timeEstimate?, assigneeIds?, customValues?, tagIds?, recurrence?, afterId?, beforeId? }` | `tasks.create`, or a guest with edit access to the List |
+| POST | `/w/:ws/tasks` | `{ listId, title, parentTaskId?, description?, checklist?, statusId?, priority?, dueDate?, timeEstimate?, assigneeIds?, customValues?, tagIds?, recurrence?, afterId?, beforeId? }` | `tasks.create`, or a guest with edit access to the List |
 | PATCH | `/w/:ws/tasks/:id` | Any of the create fields, plus `listId` to move it and `parentTaskId` (a task, or `null` for top level) to nest or un-nest it | `tasks.edit`, or a guest with edit access. Returns `{ task }`, plus `nextTask` when finishing a repeating task created the next one |
-| DELETE | `/w/:ws/tasks/:id` | — | `tasks.delete` (never guests). Deletes its subtasks |
+| DELETE | `/w/:ws/tasks/:id` | — | `tasks.delete` (never guests). Moves the task and its subtasks to Trash and stops their timers |
 | POST | `/w/:ws/tasks/bulk` | `{ ids (1–500), set?, addAssigneeIds?, removeAssigneeIds?, addTagIds?, removeTagIds? }` | Per task, as PATCH. `set` takes the PATCH fields except `afterId`, `beforeId` and `parentTaskId`. Returns `{ results: [{ id, ok: true, task, nextTask? } \| { id, ok: false, status, error }] }`, in the order given; refused tasks don't stop the others |
-| POST | `/w/:ws/tasks/bulk-delete` | `{ ids (1–500) }` | Per task, as DELETE. Deletes the allowed ones in one statement; same `results` shape |
+| POST | `/w/:ws/tasks/bulk-delete` | `{ ids (1–500) }` | Per task, as DELETE. Returns per-task `results` and `roots` containing the IDs to restore |
 | POST | `/w/:ws/tasks/:id/lists` | `{ listId }` | Edit access to both Lists, and `multi_list` on for the target Space |
 | DELETE | `/w/:ws/tasks/:id/lists/:listId` | — | Edit access to that List |
 | POST | `/w/:ws/tasks/:id/dependencies` | `{ dependsOnId }` | Edit access to the task, and the other task visible. The task now waits on `dependsOnId`. Refuses itself and loops (`400`). Returns `{ blockedBy, blocking }` |
 | DELETE | `/w/:ws/tasks/:id/dependencies/:dependsOnId` | — | Edit access to the task. Returns `{ blockedBy, blocking }` |
 | GET | `/w/:ws/tasks/:id/followers` | — | Anyone who can see the task. `{ followers: [{ userId, name }], following }` |
 | PUT | `/w/:ws/tasks/:id/follow` | `{ following }` | Anyone who can see the task, client guests included. Followers get the task's comment and status-change notifications. The creator, assignees, people mentioned and commenters follow automatically; an unfollow sticks even if they are assigned again |
+
+The optional `checklist` replaces all items with an array of up to 200 `{ text, done }` objects.
+Each item allows 1–500 characters. Repeating tasks start each occurrence with all items unchecked.
+
+Trash retains related files and history until restore or deletion of their containing List, Space
+or workspace. There is no scheduled purge. Reminders appear inside Drippy when the workspace is open.
 
 ## Time tracking
 

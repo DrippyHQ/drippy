@@ -114,7 +114,7 @@ export function PeoplePicker({
   const ref = useDismiss<HTMLSpanElement>(open, useCallback(() => setOpen(false), []));
   return (
     <span className="picker" ref={ref} onClick={(e) => e.stopPropagation()}>
-      <button className="picker-btn" disabled={disabled} onClick={() => setOpen(!open)}>
+      <button type="button" aria-label="Choose assignees" className="picker-btn" disabled={disabled} onClick={() => setOpen(!open)}>
         <Avatars ids={value} members={members} />
       </button>
       {open && (
@@ -312,7 +312,7 @@ function LabelsPicker({
   const ref = useDismiss<HTMLSpanElement>(open, useCallback(() => setOpen(false), []));
   return (
     <span className="picker" ref={ref} onClick={(e) => e.stopPropagation()}>
-      <button className="picker-btn labels" disabled={disabled} onClick={() => setOpen(!open)}>
+      <button type="button" className="picker-btn labels" disabled={disabled} onClick={() => setOpen(!open)}>
         {value.length ? (
           value.map((id) => {
             const o = options.find((x) => x.id === id);

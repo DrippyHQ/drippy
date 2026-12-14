@@ -373,6 +373,9 @@ export const tasks = pgTable(
   {
     id: pk(),
     workspaceId: workspaceRef(),
+    trashRoot: uuid('trash_root'),
+    trashedAt: timestamp('trashed_at', { withTimezone: true }),
+    checklist: jsonb('checklist').$type<{ text: string; done: boolean }[]>().notNull().default([]),
     /** The task's home List. It can also appear in others via task_lists. */
     listId: uuid('list_id').notNull(),
     parentTaskId: uuid('parent_task_id'),
@@ -696,7 +699,28 @@ export const oauthCodes = pgTable('oauth_codes', {
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
 });
 
-/** Every table that holds one workspace's data. Used by the isolation tests. */
+/** Per-user task preferences. Never returned on shared task records. */
+export const personalTasks = pgTable(
+  'personal_tasks',
+  {
+    workspaceId: workspaceRef(),
+    taskId: uuid('task_id').notNull(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    favorite: boolean('favorite').notNull().default(false),
+    focusDate: date('focus_date'),
+    openedAt: timestamp('opened_at', { withTimezone: true }),
+    remindAt: timestamp('remind_at', { withTimezone: true }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.taskId, t.userId] }),
+    index('personal_tasks_user_idx').on(t.workspaceId, t.userId),
+    wsFk('personal_tasks_task_fk', [t.workspaceId, t.taskId], [tasks.workspaceId, tasks.id]).onDelete('cascade'),
+  ],
+);
+
+/** Every table that holds one workspace's data, in import order. */
 export const TENANT_TABLES = {
   roles,
   members,
@@ -715,6 +739,7 @@ export const TENANT_TABLES = {
   taskDependencies,
   taskKeys,
   taskFollowers,
+  personalTasks,
   timeEntries,
   comments,
   activity,

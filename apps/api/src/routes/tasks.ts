@@ -1,5 +1,6 @@
+import { trashTrees, trash, restoreTree } from '../data/trash.ts';
 import type { FastifyInstance } from 'fastify';
-import { and, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, or, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import { z, ZodError } from 'zod';
 import {
   createTaskSchema,
@@ -16,7 +17,7 @@ import {
   type Permission,
 } from '@drippy/shared';
 import { access, parse } from '../server.ts';
-import { activity, attachments, comments, lists, members, spaces, statuses, taskLists, tasks } from '../db/schema.ts';
+import { activity, attachments, comments, lists, members, personalTasks, spaces, statuses, taskLists, tasks } from '../db/schema.ts';
 import { between, atEnd } from '../lib/position.ts';
 import { HttpError, badRequest, forbidden, notFound } from '../lib/errors.ts';
 import { listMeta, matchStatus, remapTaskStatuses } from '../data/meta.ts';
@@ -127,6 +128,7 @@ async function createNextOccurrence(a: Access, task: TaskRow, meta: Awaited<Retu
       listId: task.listId,
       title: task.title,
       description: task.description,
+      checklist: task.checklist.map(({text}) => ({text, done:false})),
       statusId: open.id,
       priority: task.priority,
       dueDate: nextDueDate(task.dueDate, rule, today),
@@ -147,6 +149,7 @@ async function createNextOccurrence(a: Access, task: TaskRow, meta: Awaited<Retu
         parentTaskId: copyOf.get(s.parentTaskId!) ?? created.id,
         title: s.title,
         description: s.description,
+        checklist: s.checklist.map(({text}) => ({text, done:false})),
         statusId: open.id,
         priority: s.priority,
         assigneeIds: s.assigneeIds,
@@ -223,7 +226,7 @@ async function updateTask(a: Access, id: string, body: z.infer<typeof updateTask
     patch.parentTaskId = parentTaskId;
     change.parentTaskId = parentTaskId;
   }
-  for (const k of ['title', 'description', 'priority', 'dueDate', 'timeEstimate', 'assigneeIds', 'recurrence'] as const) {
+  for (const k of ['checklist', 'title', 'description', 'priority', 'dueDate', 'timeEstimate', 'assigneeIds', 'recurrence'] as const) {
     if (body[k] !== undefined) {
       (patch as Record<string, unknown>)[k] = body[k];
       change[k] = body[k];
@@ -323,6 +326,112 @@ function merge(current: string[], add: string[] = [], remove: string[] = []) {
 }
 
 export function taskRoutes(app: FastifyInstance) {
+  app.get('/w/:ws/my-work', async (req) => {
+    const a = await access(req);
+    const { ws, userId } = a;
+    const recent = ws.raw
+      .select({ id: personalTasks.taskId })
+      .from(personalTasks)
+      .where(ws.inWs(personalTasks, and(eq(personalTasks.userId, userId), isNotNull(personalTasks.openedAt))))
+      .orderBy(desc(personalTasks.openedAt))
+      .limit(15);
+    const mine = sql<boolean>`${tasks.assigneeIds} @> array[${userId}::uuid]`;
+    const rows = await ws.raw
+      .select({
+        id: tasks.id,
+        title: tasks.title,
+        listId: tasks.listId,
+        list: lists.name,
+        space: spaces.name,
+        dueDate: tasks.dueDate,
+        priority: tasks.priority,
+        estimate: tasks.timeEstimate,
+        category: statuses.category,
+        mine,
+        favorite: personalTasks.favorite,
+        openedAt: personalTasks.openedAt,
+        focusDate: personalTasks.focusDate,
+        remindAt: personalTasks.remindAt,
+      })
+      .from(tasks)
+      .innerJoin(lists, ws.inWs(lists, eq(lists.id, tasks.listId)))
+      .innerJoin(spaces, ws.inWs(spaces, eq(spaces.id, lists.spaceId)))
+      .innerJoin(statuses, ws.inWs(statuses, eq(statuses.id, tasks.statusId)))
+      .leftJoin(personalTasks, ws.inWs(personalTasks, and(eq(personalTasks.taskId, tasks.id), eq(personalTasks.userId, userId))))
+      .where(
+        ws.inWs(
+          tasks,
+          and(
+            eq(lists.archived, false),
+            eq(spaces.archived, false),
+            a.visibleListIds ? inArray(tasks.listId, [...a.visibleListIds]) : undefined,
+            or(
+              and(mine, inArray(statuses.category, ['todo', 'active'])),
+              eq(personalTasks.favorite, true),
+              isNotNull(personalTasks.remindAt),
+              sql`${personalTasks.focusDate} >= current_date - 1`,
+              inArray(tasks.id, recent),
+            ),
+          ),
+        ),
+      )
+      .orderBy(tasks.dueDate, tasks.title);
+    const blockers = await openBlockerCounts(
+      a,
+      rows.map((t) => t.id),
+    );
+    return { tasks: rows.map((t) => ({ ...t, blocked: !!blockers.get(t.id) })) };
+  });
+
+  app.patch('/w/:ws/tasks/:id/personal', async (req) => {
+    const a = await access(req);
+    const { id } = parse(idParam, req.params);
+    await loadTask(a, id);
+    const { opened, ...fields } = parse(
+      z
+        .object({
+          favorite: z.boolean().optional(),
+          focusDate: z.iso.date().nullable().optional(),
+          remindAt: z.iso
+            .datetime()
+            .transform((s) => new Date(s))
+            .nullable()
+            .optional(),
+          opened: z.literal(true).optional(),
+        })
+        .strict()
+        .refine((v) => Object.keys(v).length > 0),
+      req.body,
+    );
+    const values = opened ? { ...fields, openedAt: new Date() } : fields;
+    await a.ws.raw
+      .insert(personalTasks)
+      .values({ workspaceId: a.workspaceId, userId: a.userId, taskId: id, ...values })
+      .onConflictDoUpdate({
+        target: [personalTasks.taskId, personalTasks.userId],
+        set: values,
+        setWhere: a.ws.inWs(personalTasks, eq(personalTasks.userId, a.userId)),
+      });
+    return { ok: true };
+  });
+
+  app.get('/w/:ws/trash', async (req) => {
+    const a = await access(req);
+    if (a.isGuest) throw forbidden();
+    a.require('tasks.delete');
+    return { tasks: await trash(a.ws) };
+  });
+
+  app.post('/w/:ws/trash/:id/restore', async (req) => {
+    const a = await access(req);
+    if (a.isGuest) throw forbidden();
+    a.require('tasks.delete');
+    const { id } = parse(idParam, req.params);
+    await restoreTree(a.ws, id);
+    await record(a, { objectType: 'task', objectId: id, action: 'restored' }, 'task');
+    return { ok: true };
+  });
+
   /** Every task in a List (with subtasks), plus tasks linked into it. */
   app.get('/w/:ws/lists/:id/tasks', async (req) => {
     const a = await access(req);
@@ -413,6 +522,7 @@ export function taskRoutes(app: FastifyInstance) {
       listId: body.listId,
       parentTaskId,
       title: body.title,
+      checklist: body.checklist ?? [],
       description: body.description ?? '',
       statusId,
       priority: body.priority ?? null,
@@ -485,11 +595,11 @@ export function taskRoutes(app: FastifyInstance) {
         results.push(failure(id, err));
       }
     }
+    const roots = allowed.length ? await trashTrees(a.ws, allowed.map(t => t.id)) : [];
     if (allowed.length) {
-      await a.ws.delete(tasks, inArray(tasks.id, allowed.map((t) => t.id)));
       for (const t of allowed) await record(a, { objectType: 'task', objectId: t.id, action: 'deleted', change: { title: t.title } }, 'task');
     }
-    return { results };
+    return { results, roots };
   });
 
   app.delete('/w/:ws/tasks/:id', async (req) => {
@@ -497,7 +607,7 @@ export function taskRoutes(app: FastifyInstance) {
     const { id } = parse(idParam, req.params);
     const task = await loadTask(a, id);
     requireTaskWrite(a, task.listId, 'tasks.delete');
-    await a.ws.delete(tasks, eq(tasks.id, id));
+    await trashTrees(a.ws, [id]);
     await record(a, { objectType: 'task', objectId: id, action: 'deleted', change: { title: task.title } }, 'task');
     return { ok: true };
   });

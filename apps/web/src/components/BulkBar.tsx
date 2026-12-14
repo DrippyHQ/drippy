@@ -1,3 +1,4 @@
+import { offerUndo } from './UndoTrash.tsx';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { post, type ListMeta, type Task } from '../lib/api.ts';
@@ -24,7 +25,8 @@ export function BulkBar({ ws, listId, meta, taskIds, onClear }: { ws: string; li
     setBusy(true);
     setProblem(null);
     try {
-      const { results } = await post<{ results: BulkResult[] }>(`/w/${ws}/tasks/${path}`, { ids: taskIds, ...body });
+      const { results, roots } = await post<{ results: BulkResult[]; roots?: string[] }>(`/w/${ws}/tasks/${path}`, { ids: taskIds, ...body });
+      if (roots) offerUndo(ws, roots);
       const names = titles();
       const failed = results.flatMap((r) => (r.ok ? [] : [`${names.get(r.id) ?? 'A task'}: ${r.error}`]));
       if (failed.length) setProblem(`${label}: ${failed.length} of ${results.length} not changed. ${failed.slice(0, 3).join('; ')}${failed.length > 3 ? '…' : ''}`);
@@ -32,14 +34,14 @@ export function BulkBar({ ws, listId, meta, taskIds, onClear }: { ws: string; li
     } catch (err) {
       setProblem(`${label}: ${(err as Error).message}`);
     }
-    await qc.invalidateQueries({ queryKey: keys.tasks(ws, listId) });
+    await qc.invalidateQueries({ queryKey: keys.ws(ws) });
     setBusy(false);
   };
 
   const setStatus = (statusId: string) => statusId && run('Status', 'bulk', { set: { statusId } });
   const assignMe = () => meId && run('Assign', 'bulk', { addAssigneeIds: [meId] });
   const setDue = (dueDate: string) => run('Due date', 'bulk', { set: { dueDate: dueDate || null } });
-  const remove = () => confirm(`Delete ${n} task${n === 1 ? '' : 's'}? Their subtasks go too.`) && run('Delete', 'bulk-delete', {}, true);
+  const remove = () => confirm(`Move ${n} task${n === 1 ? '' : 's'} and their subtasks to Trash?`) && run('Delete', 'bulk-delete', {}, true);
 
   return (
     <div className="bulk-bar" role="toolbar" aria-label="Change selected tasks">

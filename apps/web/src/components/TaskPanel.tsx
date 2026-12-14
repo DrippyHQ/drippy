@@ -1,3 +1,4 @@
+import { Checklist, TaskExtras } from './TaskExtras.tsx';
 import { Dependencies } from './Dependencies.tsx';
 import { TimeTracking } from './TimeTracking.tsx';
 import { FollowButton } from './FollowButton.tsx';
@@ -34,7 +35,7 @@ export function TaskPanel({
   const rights = useTaskRights(homeListId);
   const me = useWorkspace(ws).data?.me;
   const update = useUpdateTask(ws, homeListId);
-  const remove = useDeleteTask(ws, homeListId);
+  const remove = useDeleteTask(ws);
   const createSub = useCreateTask(ws, homeListId);
   const [addingSub, setAddingSub] = useState(false);
   const [, setParams] = useSearchParams();
@@ -92,7 +93,11 @@ export function TaskPanel({
         {rights.del && (
           <button
             className="btn small ghost danger"
-            onClick={() => confirm('Delete this task and its subtasks?') && remove.mutate(task.id, { onSuccess: onClose })}
+            onClick={() => {
+              if (!confirm('Move this task and its subtasks to Trash?')) return;
+              onClose();
+              remove.mutate(task.id);
+            }}
           >
             Delete
           </button>
@@ -102,6 +107,7 @@ export function TaskPanel({
         </button>
       </div>
 
+      <TaskExtras key={task.id} ws={ws} task={task} canCreate={rights.create} open={openTask} />
       <TitleEditor key={task.id + task.title} value={task.title} disabled={!canEdit} onSave={(title) => change({ title })} />
 
       <dl className="props">
@@ -234,6 +240,7 @@ export function TaskPanel({
         )}
       </dl>
 
+      <Checklist key={`checklist-${task.id}`} items={task.checklist} disabled={!canEdit || update.isPending} save={(checklist) => change({ checklist })} />
       <DescriptionEditor key={task.id + task.updatedAt} value={task.description} disabled={!canEdit} onSave={(description) => change({ description })} />
 
       {m.drips.subtasks && (

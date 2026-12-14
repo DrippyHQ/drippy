@@ -127,6 +127,8 @@ describe('export and import', () => {
   });
 
   it('round-trips a workspace: delete it, import it, and everything is back', async () => {
+    await alice.patch(`${A.w}/tasks/${A.task.id}/personal`, { favorite: true });
+    expect((await exportWorkspace(A.workspace.id)).tables.personal_tasks).toBeUndefined();
     const before = await alice.get(`${A.w}/tree`);
     const task = await alice.get(`${A.w}/tasks/${A.task.id}`);
     const data = JSON.parse(JSON.stringify(await exportWorkspace(A.workspace.id, { withCredentials: true })));
@@ -137,6 +139,7 @@ describe('export and import', () => {
     expect(result.workspaceId).toBe(A.workspace.id);
     expect(result.matchedUsers).toBe(data.users.length);
     expect(await alice.get(`${A.w}/tree`)).toEqual(before);
+    expect((await alice.get(`${A.w}/my-work`)).tasks).toContainEqual(expect.objectContaining({ id: A.task.id, favorite: true }));
     expect(await alice.get(`${A.w}/tasks/${A.task.id}`)).toEqual(task);
   });
 

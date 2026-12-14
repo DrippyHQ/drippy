@@ -1,8 +1,10 @@
+import { offerUndo } from '../components/UndoTrash.tsx';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { del, patch, post, type Task } from './api.ts';
 import { keys } from './queries.ts';
 
 export interface TaskPatch {
+  checklist?: Task['checklist'];
   title?: string;
   description?: string;
   statusId?: string;
@@ -53,6 +55,7 @@ export function useUpdateTask(ws: string, listId: string) {
     },
     onSettled: (_d, _e, v) => {
       qc.invalidateQueries({ queryKey: keys.tasks(ws, listId) });
+      qc.invalidateQueries({ queryKey: keys.tasks(ws, 'my-work') });
       qc.invalidateQueries({ queryKey: keys.task(ws, v.id) });
       if (v.listId) qc.invalidateQueries({ queryKey: keys.tasks(ws, v.listId) });
     },
@@ -73,16 +76,18 @@ export function useCreateTask(ws: string, listId: string) {
     onError: (err) => alert((err as Error).message),
     onSettled: (_d, _e, v) => {
       qc.invalidateQueries({ queryKey: keys.tasks(ws, listId) });
+      qc.invalidateQueries({ queryKey: keys.tasks(ws, 'my-work') });
       if (v.parentTaskId) qc.invalidateQueries({ queryKey: keys.task(ws, v.parentTaskId as string) });
     },
   });
 }
 
-export function useDeleteTask(ws: string, listId: string) {
+export function useDeleteTask(ws: string) {
   const qc = useQueryClient();
   return useMutation({
+    onSuccess: (_, id) => offerUndo(ws, [id]),
     mutationFn: (id: string) => del(`/w/${ws}/tasks/${id}`),
     onError: (err) => alert((err as Error).message),
-    onSettled: () => qc.invalidateQueries({ queryKey: keys.tasks(ws, listId) }),
+    onSettled: () => qc.invalidateQueries({ queryKey: keys.ws(ws) }),
   });
 }

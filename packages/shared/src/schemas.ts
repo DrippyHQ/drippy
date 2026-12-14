@@ -110,7 +110,9 @@ export const PRIORITIES = ['urgent', 'high', 'normal', 'low'] as const;
 export type Priority = (typeof PRIORITIES)[number];
 const timeEstimate = z.number().int().min(0).max(MAX_ESTIMATE_MINUTES);
 
+const checklist = z.array(z.object({ text: z.string().trim().min(1).max(500), done: z.boolean() })).max(200);
 export const createTaskSchema = z.object({
+  checklist: checklist.optional(),
   listId: id,
   parentTaskId: id.nullable().optional(),
   title: z.string().trim().min(1).max(500),
@@ -129,6 +131,7 @@ export const createTaskSchema = z.object({
   beforeId: id.nullable().optional(),
 });
 export const updateTaskSchema = z.object({
+  checklist: checklist.optional(),
   title: z.string().trim().min(1).max(500).optional(),
   description: z.string().max(50_000).optional(),
   statusId: id.optional(),

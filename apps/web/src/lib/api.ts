@@ -129,6 +129,7 @@ export interface ListMeta {
 }
 export type Priority = 'urgent' | 'high' | 'normal' | 'low';
 export interface Task {
+  checklist: { text: string; done: boolean }[];
   id: string;
   listId: string;
   parentTaskId: string | null;

@@ -11,7 +11,8 @@ import { useSession } from './lib/queries.ts';
 import { AuthPage } from './pages/AuthPage.tsx';
 import { InvitePage } from './pages/InvitePage.tsx';
 import { NewWorkspacePage } from './pages/NewWorkspacePage.tsx';
-import { WorkspaceLayout, WorkspaceHome } from './pages/WorkspaceLayout.tsx';
+import { MyWork, TrashPage } from './pages/MyWork.tsx';
+import { WorkspaceLayout } from './pages/WorkspaceLayout.tsx';
 import { ListPage } from './pages/ListPage.tsx';
 import { SpaceOverviewPage } from './pages/SpaceOverviewPage.tsx';
 import { TaskKeyPage } from './pages/TaskKeyPage.tsx';
@@ -52,7 +53,8 @@ const router = createBrowserRouter([
     path: '/w/:ws',
     element: <WorkspaceLayout />,
     children: [
-      { index: true, element: <WorkspaceHome /> },
+      { index: true, element: <MyWork /> },
+      { path: 'trash', element: <TrashPage /> },
       { path: 'l/:list', element: <ListPage /> },
       { path: 'inbox', element: <InboxPage /> },
       { path: 't/:key', element: <TaskKeyPage /> },

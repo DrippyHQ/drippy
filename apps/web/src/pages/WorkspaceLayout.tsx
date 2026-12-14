@@ -1,3 +1,6 @@
+import { QuickCapture } from '../components/QuickCapture.tsx';
+import { UndoTrash } from '../components/UndoTrash.tsx';
+import { Reminders } from './MyWork.tsx';
 import { useCallback, useEffect, useState } from 'react';
 import { useDismiss } from '../lib/useDismiss.ts';
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
@@ -18,6 +21,37 @@ export function WorkspaceLayout() {
   const session = useSession();
   const workspace = useWorkspace(ws);
   useLiveUpdates(ws);
+  const tree = useTree(ws).data;
+  const me = workspace.data?.me;
+  const destinations =
+    tree?.lists.filter(
+      (l) =>
+        !l.archived &&
+        !tree.spaces.find((s) => s.id === l.spaceId)?.archived &&
+        (me?.isGuest ? me.editableListIds?.includes(l.id) : me?.permissions.includes('tasks.create')),
+    ) ?? [];
+  const [capture, setCapture] = useState(false);
+  useEffect(() => {
+    function key(e: KeyboardEvent) {
+      if (
+        e.key !== 'c' ||
+        e.ctrlKey ||
+        e.altKey ||
+        e.metaKey ||
+        e.repeat ||
+        e.defaultPrevented ||
+        (e.target as HTMLElement)?.closest('input,textarea,select,[contenteditable],dialog')
+      )
+        return;
+      if (destinations.length) {
+        e.preventDefault();
+        setCapture(true);
+      }
+    }
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [destinations.length]);
+
   const navigate = useNavigate();
   // On phones the sidebar slides in over the page; any navigation closes it.
   const [navOpen, setNavOpen] = useState(false);
@@ -31,7 +65,9 @@ export function WorkspaceLayout() {
   return (
     <CommandsProvider>
       <div className={`shell${navOpen ? ' nav-open' : ''}`}>
-        <Sidebar />
+        <Sidebar capture={destinations.length ? () => { setNavOpen(false); setCapture(true); } : undefined} />
+        {capture && tree && destinations.length > 0 && <QuickCapture key={`capture-${ws}`} tree={tree} lists={destinations} onClose={()=>setCapture(false)} />}
+        <UndoTrash key={ws} ws={ws} />
         {navOpen && <div className="nav-scrim" onClick={() => setNavOpen(false)} />}
         <main className="main">
           <div className="mobile-bar">
@@ -46,6 +82,7 @@ export function WorkspaceLayout() {
             </Link>
           </div>
           <VerifyEmailBanner />
+          <Reminders ws={ws} />
           <Outlet />
         </main>
         <CommandPalette ws={ws} />
@@ -54,20 +91,7 @@ export function WorkspaceLayout() {
   );
 }
 
-export function WorkspaceHome() {
-  const ws = useWsId();
-  const tree = useTree(ws);
-  const first = tree.data?.lists.find((l) => !l.archived);
-  if (first) return <Navigate to={`/w/${ws}/l/${first.id}`} replace />;
-  return (
-    <div className="empty">
-      <h2>Nothing here yet</h2>
-      <p className="muted">Create a Space and a List from the sidebar to get started.</p>
-    </div>
-  );
-}
-
-function Sidebar() {
+function Sidebar({ capture }: { capture: (() => void) | undefined }) {
   const ws = useWsId();
   const nav = useNavigate();
   const qc = useQueryClient();
@@ -156,7 +180,10 @@ function Sidebar() {
         <input type="search" aria-label="Search" placeholder="Search tasks and Lists" value={search} onChange={(e) => setSearch(e.target.value)} />
       </form>
 
+      {capture && <button className="btn primary" onClick={capture}><Icon name="plus" /> Quick capture <kbd>C</kbd></button>}
       <nav className="side-nav">
+        <NavLink end to={`/w/${ws}`}><Icon name="list" /> My Work</NavLink>
+        {!me?.isGuest && can('tasks.delete') && <NavLink to={`/w/${ws}/trash`}><Icon name="trash" /> Trash</NavLink>}
         <NavLink to={`/w/${ws}/inbox`}>
           <Icon name="inbox" /> Inbox {!!inbox.data?.unread && <span className="badge">{inbox.data.unread}</span>}
         </NavLink>

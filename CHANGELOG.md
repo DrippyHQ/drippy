@@ -37,6 +37,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   guests' avatars. See [Design system](docs/design.md).
 
 ### Added
+- My Work opens at the workspace home. See assignments across Lists, pin today's focus, save
+  favorites, revisit the last 15 tasks and start or stop the workspace timer.
+- Quick capture opens with C or the sidebar button. Choose a List, assignees, priority and due
+  date and fill any required fields without leaving the current page.
+- Tasks now support shared checklists, duplication and personal in-app reminders with one-hour snooze.
+  Duplicating copies the task details and resets checklist progress. Subtasks, comments, attachments,
+  time logs, dependencies and repeat schedules stay on the original.
+- Single and bulk task deletion move task trees to Trash. Undo for ten seconds or restore from Trash
+  later. Running timers stop on deletion. Migration 0018 adds the new storage.
 - Quick actions menu (Ctrl K or Cmd K): new task, switch view, Assigned to me, show or hide closed
   tasks, import, go to the Inbox, a Space overview or a List, and open a task by ID or name.
 - List view: a ▸ subtask tree with Expand all, row checkboxes with a bar to change many tasks at once

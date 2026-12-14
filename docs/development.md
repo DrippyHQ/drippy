@@ -36,7 +36,8 @@ pnpm --filter @drippy/api dev:worker
 | Command | What it does |
 | --- | --- |
 | `pnpm dev` | API and web app with reload |
-| `pnpm test` | API integration tests (needs the `db` container) |
+| `pnpm test` | Shared and web unit tests plus API integration tests (requires Postgres 18) |
+| `pnpm test:e2e` | Builds the web app and runs the Chromium workflow suite (requires Postgres 18 and Chromium) |
 | `pnpm typecheck` | Type-checks every package |
 | `pnpm build` | Builds the web app |
 | `pnpm db:generate` | Writes a migration from schema changes |
@@ -47,7 +48,33 @@ pnpm --filter @drippy/api dev:worker
 
 Tests run against a real Postgres. Each run drops and recreates a `drippy_test` database on the
 `db` container (override with `TEST_DATABASE_URL`), applies migrations, and drives the API with
-Fastify's `inject`, no network needed.
+Fastify's `inject`, no network needed. **Use a disposable database only.** The browser suite
+uses the same reset procedure. Give concurrent runs different database names.
+
+### Phase 1 workflows
+
+Install the Playwright browser once, then run the browser suite from the repository root.
+
+```bash
+pnpm --filter @drippy/api exec playwright install chromium
+pnpm test:e2e
+```
+
+Alternatively, set `CHROMIUM_EXECUTABLE_PATH` to an existing compatible Chromium executable.
+The suite starts the built app on a random loopback port, connects live updates, and uses a
+new browser context and workspace for each test. It covers desktop and phone layouts, keyboard
+capture, required fields, dashboard totals, reminders in Asia/Kolkata, timers, duplication,
+checklists and recovery. Run it separately from the default Vitest suites.
+
+For targeted checks without a browser, run these commands from the repository root.
+
+```bash
+pnpm --filter @drippy/api test my-work.test.ts productivity.test.ts trash.test.ts
+pnpm --filter @drippy/web test work.test.ts
+pnpm --filter @drippy/shared test checklist.test.ts
+```
+
+### API test files
 
 | File | Covers |
 | --- | --- |
@@ -60,6 +87,9 @@ Fastify's `inject`, no network needed.
 | `test/integrations.test.ts` | API tokens (one workspace only, follow the owner's role), webhook permissions, signed delivery, retries, private-address check |
 | `test/avatars.test.ts` | Profile photos: who can see them, replacing, removing, type and size limits |
 | `test/accounts.test.ts` | Leaving a workspace, deleting an account (confirmation, last-owner rule, what stays), `user:delete` |
+| `test/my-work.test.ts` | Assignment visibility, personal settings, revoked shares and recent tasks |
+| `test/productivity.test.ts` | Checklist persistence, permissions, bulk edits, repeating tasks and tree recovery |
+| `test/trash.test.ts` | Concurrent restores, independent deletions, links, blockers, notifications and timers |
 | `test/overview.test.ts` | Space overview counts, members only |
 | `test/admin.test.ts` | Operator commands: workspace status, plan limits, export and import |
 

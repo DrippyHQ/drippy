@@ -65,7 +65,7 @@ describe('attachments', () => {
     expect((await guest.req('DELETE', `${A.w}/attachments/${A.attachment.id}`)).statusCode).toBe(403);
   });
 
-  it('deletes the file once the attachment, or its task, is gone', async () => {
+  it('removes deleted attachments but retains files for tasks in Trash', async () => {
     const att = await upload(owner, `${A.w}/tasks/${A.task.id}/attachments`, 'old.txt', 'text/plain', 'old');
     expect(existsSync(fileOf(att.id))).toBe(true);
     await owner.del(`${A.w}/attachments/${att.id}`);
@@ -77,7 +77,11 @@ describe('attachments', () => {
     expect(existsSync(fileOf(att2.id))).toBe(true);
     await owner.del(`${A.w}/tasks/${task.id}`);
     await collectStorageGarbage();
-    expect(existsSync(fileOf(att2.id))).toBe(false);
+    expect(existsSync(fileOf(att2.id))).toBe(true);
+    const path = `${A.w}/attachments/${att2.id}`;
+    expect((await owner.req('GET', path)).statusCode).toBe(404);
+    await owner.post(`${A.w}/trash/${task.id}/restore`);
+    expect((await owner.req('GET', path)).body).toBe('bye');
   });
 
   it('needs multipart', async () => {

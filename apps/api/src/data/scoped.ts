@@ -1,7 +1,7 @@
-import { and, eq, type SQL } from 'drizzle-orm';
+import { and, eq, isNull, type SQL } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import { db, type Db } from '../db/client.ts';
-import { TENANT_TABLES } from '../db/schema.ts';
+import { tasks, TENANT_TABLES } from '../db/schema.ts';
 
 /**
  * The one way route code reaches tenant data.
@@ -39,7 +39,7 @@ export interface Scoped {
 }
 
 export function scoped(workspaceId: string, handle: Db = db): Scoped {
-  const inWs = (table: TenantTable, where?: SQL) => and(eq((table as any).workspaceId, workspaceId), where)!;
+  const inWs = (table: TenantTable, where?: SQL) => and(eq((table as any).workspaceId, workspaceId), table === tasks ? isNull(tasks.trashRoot) : undefined, where)!;
 
   const api: Scoped = {
     workspaceId,

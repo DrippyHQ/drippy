@@ -50,7 +50,7 @@ export async function sendDueDigests(now = new Date()): Promise<number> {
         actorName: actor.name,
       })
       .from(notifications)
-      .innerJoin(tasks, and(eq(tasks.workspaceId, notifications.workspaceId), eq(tasks.id, notifications.taskId)))
+      .innerJoin(tasks, and(isNull(tasks.trashRoot), eq(tasks.workspaceId, notifications.workspaceId), eq(tasks.id, notifications.taskId)))
       .innerJoin(workspaces, eq(workspaces.id, notifications.workspaceId))
       .leftJoin(actor, eq(actor.id, notifications.actorId))
       .where(

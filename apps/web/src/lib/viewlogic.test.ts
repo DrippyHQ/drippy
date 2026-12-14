@@ -24,6 +24,7 @@ const task = (over: Partial<Task> = {}): Task => {
     id: `t${seq}`,
     listId: 'L',
     parentTaskId: null,
+    checklist: [],
     title: `Task ${seq}`,
     description: '',
     statusId: 'todo',

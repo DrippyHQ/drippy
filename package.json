@@ -8,6 +8,7 @@
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
+    "test:e2e": "pnpm --filter @drippy/web build && pnpm --filter @drippy/api exec vitest run --mode e2e",
     "db:generate": "pnpm --filter @drippy/api db:generate",
     "db:migrate": "pnpm --filter @drippy/api db:migrate"
   }

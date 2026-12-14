@@ -117,6 +117,7 @@ export function useLiveUpdates(ws: string) {
         switch (ev.topic) {
           case 'task':
           case 'comment':
+            if (ev.topic === 'task') qc.invalidateQueries({ queryKey: [...prefix, 'timer'] });
             qc.invalidateQueries({ queryKey: [...prefix, 'tasks'] });
             qc.invalidateQueries({ queryKey: [...prefix, 'task'] });
             break;
