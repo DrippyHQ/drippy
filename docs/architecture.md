@@ -77,6 +77,19 @@ the raw database client (only `routes/auth.ts`, which touches global tables, may
 
 Postgres row-level security is a planned second guard, not part of v1.
 
+## Queries that stay fast as data grows
+
+- **Trees in one query.** Subtasks nest to any depth and "waits on" links can chain, so walking them
+  uses recursive SQL (`descendantsOf`, `ancestorIds` in `src/data/subtasks.ts`, `reaches` in
+  `src/data/dependencies.ts`): one round trip whatever the depth. They filter `workspace_id` by hand
+  on every step, since they go through `ws.raw`, and use `UNION` so bad data with a loop still ends.
+- **Set-based writes.** Moving a task tree, renumbering task IDs and removing a deleted tag each run
+  as one `UPDATE` (a `CASE` or an array expression), not one statement per row.
+- **One rule set, many tasks.** `updateTask()` in `src/routes/tasks.ts` is the single place a task
+  change is checked and saved. `PATCH /tasks/:id` and the bulk route both call it, so rights,
+  required fields, Drips and notifications behave the same; the bulk route reads each List's
+  settings once per request (`metaMemo`).
+
 ## Requests, step by step
 
 1. `onRequest` hook: reads the `drippy_session` cookie and loads the user (or `null`).

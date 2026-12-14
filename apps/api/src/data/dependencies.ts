@@ -1,21 +1,18 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { statuses, taskDependencies, tasks } from '../db/schema.ts';
 import type { Access } from './access.ts';
 import type { Scoped } from './scoped.ts';
 
-/** Whether `from` already waits, directly or through others, on `target`. */
+/** Whether `from` already waits, directly or through others, on `target`. One recursive query. */
 export async function reaches(ws: Scoped, from: string, target: string) {
-  const seen = new Set<string>([from]);
-  let frontier = [from];
-  while (frontier.length) {
-    const edges = await ws.select(taskDependencies, { where: inArray(taskDependencies.taskId, frontier) });
-    frontier = [];
-    for (const e of edges) {
-      if (e.dependsOnId === target) return true;
-      if (!seen.has(e.dependsOnId)) (seen.add(e.dependsOnId), frontier.push(e.dependsOnId));
-    }
-  }
-  return false;
+  const found = await ws.raw.execute(sql`
+    with recursive waits(id) as (
+      select depends_on_id from task_dependencies where workspace_id = ${ws.workspaceId} and task_id = ${from}
+      union
+      select d.depends_on_id from task_dependencies d join waits on d.task_id = waits.id where d.workspace_id = ${ws.workspaceId}
+    )
+    select 1 from waits where id = ${target} limit 1`);
+  return found.rows.length > 0;
 }
 
 /** Tasks with whether each is finished, limited to the ones the caller can see. */

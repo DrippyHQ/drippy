@@ -25,7 +25,7 @@ export interface Client {
 
 export async function signup(name = 'Test'): Promise<Client> {
   const a = await getApp();
-  const email = `${name.toLowerCase()}-${randomUUID().slice(0, 8)}@example.com`;
+  const email = `${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${randomUUID().slice(0, 8)}@example.com`;
   // Each test user comes from its own address, so the sign-in rate limit (per address) stays out of the way.
   const res = await a.inject({
     method: 'POST',

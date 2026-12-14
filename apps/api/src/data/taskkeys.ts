@@ -16,6 +16,13 @@ export async function activePrefix(ws: Scoped, spaceId: string): Promise<string 
   return (await spaceDrips(ws, spaceId)).task_ids ? space.taskPrefix : null;
 }
 
+/** Sets each task's current ID in one statement. */
+async function setTaskKeys(ws: Scoped, rows: { key: string; taskId: string }[]) {
+  if (!rows.length) return;
+  const cases = sql.join(rows.map((r) => sql`when ${r.taskId}::uuid then ${r.key}`), sql` `);
+  await ws.update(tasks, inArray(tasks.id, rows.map((r) => r.taskId)), { taskKey: sql`case ${tasks.id} ${cases} end` as unknown as string });
+}
+
 /** Points `keys` at the given tasks, taking them over from any task that had them before. */
 async function claimKeys(ws: Scoped, rows: { key: string; taskId: string }[]) {
   if (!rows.length) return;
@@ -34,7 +41,7 @@ export async function giveKeys(ws: Scoped, spaceId: string, taskIds: string[]) {
   });
   const first = space!.nextTaskNumber - taskIds.length;
   const rows = taskIds.map((taskId, i) => ({ taskId, key: `${prefix}-${first + i}` }));
-  for (const r of rows) await ws.update(tasks, eq(tasks.id, r.taskId), { taskKey: r.key });
+  await setTaskKeys(ws, rows);
   await claimKeys(ws, rows);
 }
 
@@ -55,7 +62,7 @@ export async function renameKeys(ws: Scoped, spaceId: string, prefix: string) {
   if (!listIds.length) return;
   const keyed = await ws.select(tasks, { where: and(inArray(tasks.listId, listIds), isNotNull(tasks.taskKey)) });
   const rows = keyed.map((t) => ({ taskId: t.id, key: `${prefix}-${t.taskKey!.split('-').pop()}` }));
-  for (const r of rows) await ws.update(tasks, eq(tasks.id, r.taskId), { taskKey: r.key });
+  await setTaskKeys(ws, rows);
   await claimKeys(ws, rows);
 }
 

@@ -47,8 +47,8 @@ so Drippy doesn't read as another dark-sidebar, rainbow-status project tool.
   them; views filter by Tag.
 - **Bulk select:** each row has a checkbox (the header one selects every shown task). While tasks are
   selected a bar at the bottom sets a status, assigns them to you, sets a due date or deletes them.
-  Each task is saved on its own, so required fields, blockers and rights still apply; the bar lists the
-  tasks the server refused.
+  The whole selection goes in one request (`POST /tasks/bulk`, `/tasks/bulk-delete`); the server still
+  checks each task, so required fields and rights apply, and the bar lists the tasks it refused.
 - **Time column:** with Time tracking or Time estimates on, List view shows logged time over the
   estimate (`1h 20m / 3h`), red once logged time passes the estimate. Required custom fields have a
   `*` in their column heading.

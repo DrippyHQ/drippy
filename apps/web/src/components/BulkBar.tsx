@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { del, patch, type ListMeta, type Task } from '../lib/api.ts';
+import { post, type ListMeta, type Task } from '../lib/api.ts';
+
+type BulkResult = { id: string; ok: true } | { id: string; ok: false; error: string };
 import { keys, useSession, useTaskRights } from '../lib/queries.ts';
 
 /**
  * The bar shown while tasks are selected in List view: one change for all of
- * them. Each task is saved on its own, so the server's rules (required
- * fields, blockers, rights) still apply per task; refusals are listed after.
+ * them, sent as one request. The server still applies its rules (required
+ * fields, rights) to each task; refusals are listed after.
  */
 export function BulkBar({ ws, listId, meta, taskIds, onClear }: { ws: string; listId: string; meta: ListMeta; taskIds: string[]; onClear: () => void }) {
   const qc = useQueryClient();
@@ -16,26 +18,28 @@ export function BulkBar({ ws, listId, meta, taskIds, onClear }: { ws: string; li
   const [problem, setProblem] = useState<string | null>(null);
   const n = taskIds.length;
 
-  const cached = () => qc.getQueryData<Task[]>(keys.tasks(ws, listId)) ?? [];
-  const run = async (label: string, each: (t: Task) => Promise<unknown> | null, clearAfter = false) => {
+  const titles = () => new Map((qc.getQueryData<Task[]>(keys.tasks(ws, listId)) ?? []).map((t) => [t.id, t.title]));
+  // One request for the whole selection; the server checks each task and says which it refused.
+  const run = async (label: string, path: string, body: Record<string, unknown>, clearAfter = false) => {
     setBusy(true);
     setProblem(null);
-    const byId = new Map(cached().map((t) => [t.id, t]));
-    const targets = taskIds.map((id) => byId.get(id)).filter((t): t is Task => !!t);
-    const results = await Promise.allSettled(targets.map((t) => each(t)));
-    const failed = results.flatMap((r, i) => (r.status === 'rejected' ? [`${targets[i]!.title}: ${(r.reason as Error).message}`] : []));
+    try {
+      const { results } = await post<{ results: BulkResult[] }>(`/w/${ws}/tasks/${path}`, { ids: taskIds, ...body });
+      const names = titles();
+      const failed = results.flatMap((r) => (r.ok ? [] : [`${names.get(r.id) ?? 'A task'}: ${r.error}`]));
+      if (failed.length) setProblem(`${label}: ${failed.length} of ${results.length} not changed. ${failed.slice(0, 3).join('; ')}${failed.length > 3 ? '…' : ''}`);
+      else if (clearAfter) onClear();
+    } catch (err) {
+      setProblem(`${label}: ${(err as Error).message}`);
+    }
     await qc.invalidateQueries({ queryKey: keys.tasks(ws, listId) });
     setBusy(false);
-    if (failed.length) setProblem(`${label}: ${failed.length} of ${targets.length} not changed. ${failed.slice(0, 3).join('; ')}${failed.length > 3 ? '…' : ''}`);
-    else if (clearAfter) onClear();
   };
 
-  const setStatus = (statusId: string) => statusId && run('Status', (t) => (t.statusId === statusId ? null : patch(`/w/${ws}/tasks/${t.id}`, { statusId })));
-  const assignMe = () =>
-    meId && run('Assign', (t) => (t.assigneeIds.includes(meId) ? null : patch(`/w/${ws}/tasks/${t.id}`, { assigneeIds: [...t.assigneeIds, meId] })));
-  const setDue = (dueDate: string) => run('Due date', (t) => patch(`/w/${ws}/tasks/${t.id}`, { dueDate: dueDate || null }));
-  const remove = () =>
-    confirm(`Delete ${n} task${n === 1 ? '' : 's'}? Their subtasks go too.`) && run('Delete', (t) => del(`/w/${ws}/tasks/${t.id}`), true);
+  const setStatus = (statusId: string) => statusId && run('Status', 'bulk', { set: { statusId } });
+  const assignMe = () => meId && run('Assign', 'bulk', { addAssigneeIds: [meId] });
+  const setDue = (dueDate: string) => run('Due date', 'bulk', { set: { dueDate: dueDate || null } });
+  const remove = () => confirm(`Delete ${n} task${n === 1 ? '' : 's'}? Their subtasks go too.`) && run('Delete', 'bulk-delete', {}, true);
 
   return (
     <div className="bulk-bar" role="toolbar" aria-label="Change selected tasks">

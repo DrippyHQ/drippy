@@ -1,11 +1,13 @@
 import type { FastifyInstance } from 'fastify';
-import { and, desc, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
-import { z } from 'zod';
+import { and, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
+import { z, ZodError } from 'zod';
 import {
   createTaskSchema,
   missingRequired,
   normalizeTaskKey,
   taskListLinkSchema,
+  bulkTaskSchema,
+  bulkDeleteSchema,
   updateTaskSchema,
   validateFieldValue,
   nextDueDate,
@@ -16,7 +18,7 @@ import {
 import { access, parse } from '../server.ts';
 import { activity, attachments, comments, lists, members, spaces, taskLists, tasks } from '../db/schema.ts';
 import { between, atEnd } from '../lib/position.ts';
-import { badRequest, forbidden, notFound } from '../lib/errors.ts';
+import { HttpError, badRequest, forbidden, notFound } from '../lib/errors.ts';
 import { listMeta, remapTaskStatuses } from '../data/meta.ts';
 import { record } from '../data/activity.ts';
 import { mentionedUserIds, notify } from '../data/notifications.ts';
@@ -170,6 +172,154 @@ function tagsFor(meta: Awaited<ReturnType<typeof listMeta>>, tagIds: string[]) {
   return checkTagIds(meta.tags.map((t) => t.id), tagIds);
 }
 
+type ListMeta = Awaited<ReturnType<typeof listMeta>>;
+type MetaOf = (listId: string) => Promise<ListMeta>;
+
+/** listMeta, remembered for one request, so a bulk change reads each List's settings once. */
+function metaMemo(ws: Scoped): MetaOf {
+  const seen = new Map<string, Promise<ListMeta>>();
+  return (listId) => {
+    if (!seen.has(listId)) seen.set(listId, listMeta(ws, listId));
+    return seen.get(listId)!;
+  };
+}
+
+/** One task update with every rule applied: the single PATCH and the bulk route both use it. */
+async function updateTask(a: Access, id: string, body: z.infer<typeof updateTaskSchema>, metaOf: MetaOf = metaMemo(a.ws)) {
+  const task = await loadTask(a, id);
+  requireTaskWrite(a, task.listId, 'tasks.edit');
+
+  const moving = body.listId && body.listId !== task.listId;
+  const listId = moving ? body.listId! : task.listId;
+  if (moving) {
+    if (task.parentTaskId && body.parentTaskId !== null) throw badRequest('Move the parent task instead, or make this a top-level task first');
+    requireTaskWrite(a, listId, 'tasks.edit');
+  }
+  const meta = await metaOf(listId);
+  const parentTaskId = body.parentTaskId === undefined ? task.parentTaskId : body.parentTaskId;
+  const reparenting = body.parentTaskId !== undefined && body.parentTaskId !== task.parentTaskId;
+  if (reparenting && parentTaskId) {
+    if (!meta.drips.subtasks) throw badRequest('Subtasks are turned off in this Space');
+    if (parentTaskId === id) throw badRequest('A task cannot be its own subtask');
+    const parent = await a.ws.one(tasks, eq(tasks.id, parentTaskId));
+    if (!parent || parent.listId !== listId) throw badRequest('Parent task must be in the same List');
+    if ((await ancestorIds(a.ws, parent)).includes(id)) throw badRequest('A task cannot go under one of its own subtasks');
+    if (body.recurrence ?? task.recurrence) throw badRequest('Repeating tasks cannot be subtasks; stop it repeating first');
+    const links = await a.ws.select(taskLists, { where: eq(taskLists.taskId, id) });
+    if (links.length) throw badRequest('Subtasks stay with their parent; remove this task from its other Lists first');
+  }
+
+  const patch: Partial<typeof tasks.$inferInsert> = { updatedAt: new Date() };
+  const change: Record<string, unknown> = {};
+  if (body.recurrence && parentTaskId) throw badRequest('Subtasks cannot repeat; make the parent task repeat');
+  if (body.tagIds) {
+    patch.tagIds = tagsFor(meta, body.tagIds);
+    change.tagIds = patch.tagIds;
+  } else if (moving && meta.list.spaceId !== (await metaOf(task.listId)).list.spaceId) {
+    // Tags belong to a Space: keep only the ones the new Space has.
+    patch.tagIds = task.tagIds.filter((t) => meta.tags.some((x) => x.id === t));
+  }
+  if (reparenting) {
+    patch.parentTaskId = parentTaskId;
+    change.parentTaskId = parentTaskId;
+  }
+  for (const k of ['title', 'description', 'priority', 'dueDate', 'timeEstimate', 'assigneeIds', 'recurrence'] as const) {
+    if (body[k] !== undefined) {
+      (patch as Record<string, unknown>)[k] = body[k];
+      change[k] = body[k];
+    }
+  }
+  if (body.assigneeIds) await checkAssignees(a.ws, body.assigneeIds);
+  if (body.statusId) {
+    if (!meta.statuses.some((s) => s.id === body.statusId)) throw badRequest('Status does not belong to this List');
+    patch.statusId = body.statusId;
+    change.statusId = body.statusId;
+  } else if (moving && !meta.statuses.some((s) => s.id === task.statusId)) {
+    patch.statusId = meta.statuses[0]!.id;
+  }
+  if (body.customValues) {
+    patch.customValues = await cleanCustomValues(meta, body.customValues, task.customValues);
+    change.customValues = body.customValues;
+  }
+  if (body.statusId && body.statusId !== task.statusId) {
+    const values = patch.customValues ?? task.customValues;
+    requireFilled(meta, values, 'before changing status');
+  }
+  if (moving) {
+    patch.listId = listId;
+    change.listId = listId;
+  }
+  if (moving || reparenting || body.afterId !== undefined || body.beforeId !== undefined) {
+    patch.position = await positionFor(a.ws, listId, body.afterId, body.beforeId, parentTaskId);
+  }
+
+  const updated = await a.ws.tx(async (ws) => {
+    const [row] = await ws.update(tasks, eq(tasks.id, id), patch);
+    if (moving) {
+      // Subtasks, at every depth, travel with their parent.
+      const subs = await descendantsOf(ws, id);
+      if (subs.length) {
+        // One statement for the whole tree; tags the new Space lacks fall off.
+        const keep = meta.tags.length ? sql`array[${sql.join(meta.tags.map((t) => sql`${t.id}::uuid`), sql`, `)}]` : sql`'{}'::uuid[]`;
+        await ws.update(tasks, inArray(tasks.id, subs.map((x) => x.id)), {
+          listId,
+          tagIds: sql`array(select t from unnest(${tasks.tagIds}) t where t = any(${keep}))` as never,
+        });
+      }
+      await ws.delete(taskLists, and(eq(taskLists.taskId, id), eq(taskLists.listId, listId))!);
+      const fromSpaceId = (await ws.one(lists, eq(lists.id, task.listId)))!.spaceId;
+      if (fromSpaceId !== meta.list.spaceId) await rekeyAfterMove(ws, meta.list.spaceId, [id, ...subs.map((s) => s.id)]);
+    }
+    return (await ws.one(tasks, eq(tasks.id, row!.id)))!;
+  });
+  if (moving) {
+    // Subtasks may now carry statuses from the old List.
+    await remapTaskStatuses(a.ws, [listId]);
+  }
+  const newlyMentioned = body.description !== undefined ? mentionedUserIds(body.description).filter((u) => !mentionedUserIds(task.description).includes(u)) : [];
+  const newlyAssigned = body.assigneeIds ? updated.assigneeIds.filter((u) => !task.assigneeIds.includes(u)) : [];
+  const statusChanged = updated.statusId !== task.statusId && body.statusId !== undefined;
+  await addFollowers(a.ws, id, [...newlyAssigned, ...newlyMentioned]);
+  await notify(a, updated, [
+    { kind: 'mentioned', userIds: newlyMentioned },
+    { kind: 'assigned', userIds: newlyAssigned },
+    ...(statusChanged
+      ? [{
+          kind: 'status_changed' as const,
+          userIds: await followerIds(a.ws, id),
+          data: { statusName: meta.statuses.find((s) => s.id === updated.statusId)?.name },
+        }]
+      : []),
+  ]);
+  if (Object.keys(change).length) {
+    await record(a, { objectType: 'task', objectId: id, action: 'updated', change }, 'task');
+  } else {
+    await record(a, { objectType: 'task', objectId: id, action: 'moved' }, 'task');
+  }
+  const category = (statusId: string) => meta.statuses.find((s) => s.id === statusId)?.category;
+  const finished = statusChanged && ['done', 'closed'].includes(category(updated.statusId) ?? '') && !['done', 'closed'].includes(category(task.statusId) ?? '');
+  if (finished && updated.recurrence && !updated.parentTaskId) {
+    const next = await createNextOccurrence(a, updated, meta);
+    return next ? { task: { ...updated, recurrence: null }, nextTask: next } : { task: { ...updated, recurrence: null } };
+  }
+  return { task: updated };
+}
+
+type BulkResult = { id: string; ok: true; task?: TaskRow; nextTask?: TaskRow } | { id: string; ok: false; status: number; error: string };
+
+function failure(id: string, err: unknown): BulkResult {
+  if (err instanceof HttpError && err.status < 500) return { id, ok: false, status: err.status, error: err.message };
+  if (err instanceof ZodError) return { id, ok: false, status: 400, error: err.message };
+  throw err;
+}
+
+/** A set of ids with some added and some taken away, order kept. */
+function merge(current: string[], add: string[] = [], remove: string[] = []) {
+  const out = current.filter((x) => !remove.includes(x));
+  for (const x of add) if (!out.includes(x) && !remove.includes(x)) out.push(x);
+  return out;
+}
+
 export function taskRoutes(app: FastifyInstance) {
   /** Every task in a List (with subtasks), plus tasks linked into it. */
   app.get('/w/:ws/lists/:id/tasks', async (req) => {
@@ -287,118 +437,57 @@ export function taskRoutes(app: FastifyInstance) {
   app.patch('/w/:ws/tasks/:id', async (req) => {
     const a = await access(req);
     const { id } = parse(idParam, req.params);
-    const body = parse(updateTaskSchema, req.body);
-    const task = await loadTask(a, id);
-    requireTaskWrite(a, task.listId, 'tasks.edit');
+    return updateTask(a, id, parse(updateTaskSchema, req.body));
+  });
 
-    const moving = body.listId && body.listId !== task.listId;
-    const listId = moving ? body.listId! : task.listId;
-    if (moving) {
-      if (task.parentTaskId && body.parentTaskId !== null) throw badRequest('Move the parent task instead, or make this a top-level task first');
-      requireTaskWrite(a, listId, 'tasks.edit');
-    }
-    const meta = await listMeta(a.ws, listId);
-    const parentTaskId = body.parentTaskId === undefined ? task.parentTaskId : body.parentTaskId;
-    const reparenting = body.parentTaskId !== undefined && body.parentTaskId !== task.parentTaskId;
-    if (reparenting && parentTaskId) {
-      if (!meta.drips.subtasks) throw badRequest('Subtasks are turned off in this Space');
-      if (parentTaskId === id) throw badRequest('A task cannot be its own subtask');
-      const parent = await a.ws.one(tasks, eq(tasks.id, parentTaskId));
-      if (!parent || parent.listId !== listId) throw badRequest('Parent task must be in the same List');
-      if ((await ancestorIds(a.ws, parent)).includes(id)) throw badRequest('A task cannot go under one of its own subtasks');
-      if (body.recurrence ?? task.recurrence) throw badRequest('Repeating tasks cannot be subtasks; stop it repeating first');
-      const links = await a.ws.select(taskLists, { where: eq(taskLists.taskId, id) });
-      if (links.length) throw badRequest('Subtasks stay with their parent; remove this task from its other Lists first');
-    }
-
-    const patch: Partial<typeof tasks.$inferInsert> = { updatedAt: new Date() };
-    const change: Record<string, unknown> = {};
-    if (body.recurrence && parentTaskId) throw badRequest('Subtasks cannot repeat; make the parent task repeat');
-    if (body.tagIds) {
-      patch.tagIds = tagsFor(meta, body.tagIds);
-      change.tagIds = patch.tagIds;
-    } else if (moving && meta.list.spaceId !== (await listMeta(a.ws, task.listId)).list.spaceId) {
-      // Tags belong to a Space: keep only the ones the new Space has.
-      patch.tagIds = task.tagIds.filter((t) => meta.tags.some((x) => x.id === t));
-    }
-    if (reparenting) {
-      patch.parentTaskId = parentTaskId;
-      change.parentTaskId = parentTaskId;
-    }
-    for (const k of ['title', 'description', 'priority', 'dueDate', 'timeEstimate', 'assigneeIds', 'recurrence'] as const) {
-      if (body[k] !== undefined) {
-        (patch as Record<string, unknown>)[k] = body[k];
-        change[k] = body[k];
+  /**
+   * One change for many tasks in a single request. Each task goes through the
+   * same rules as PATCH; refusals are reported per task and the rest still save.
+   */
+  app.post('/w/:ws/tasks/bulk', async (req) => {
+    const a = await access(req);
+    const body = parse(bulkTaskSchema, req.body);
+    const metaOf = metaMemo(a.ws);
+    const rows = await a.ws.select(tasks, { where: inArray(tasks.id, body.ids) });
+    const byId = new Map(rows.map((t) => [t.id, t]));
+    const results: BulkResult[] = [];
+    for (const id of new Set(body.ids)) {
+      const task = byId.get(id);
+      try {
+        if (!task) throw notFound('Task not found');
+        const each: z.infer<typeof updateTaskSchema> = { ...body.set };
+        if (body.addAssigneeIds || body.removeAssigneeIds) each.assigneeIds = merge(task.assigneeIds, body.addAssigneeIds, body.removeAssigneeIds);
+        if (body.addTagIds || body.removeTagIds) each.tagIds = merge(task.tagIds, body.addTagIds, body.removeTagIds);
+        const out = await updateTask(a, id, each, metaOf);
+        results.push({ id, ok: true, task: out.task, ...(out.nextTask ? { nextTask: out.nextTask } : {}) });
+      } catch (err) {
+        results.push(failure(id, err));
       }
     }
-    if (body.assigneeIds) await checkAssignees(a.ws, body.assigneeIds);
-    if (body.statusId) {
-      if (!meta.statuses.some((s) => s.id === body.statusId)) throw badRequest('Status does not belong to this List');
-      patch.statusId = body.statusId;
-      change.statusId = body.statusId;
-    } else if (moving && !meta.statuses.some((s) => s.id === task.statusId)) {
-      patch.statusId = meta.statuses[0]!.id;
-    }
-    if (body.customValues) {
-      patch.customValues = await cleanCustomValues(meta, body.customValues, task.customValues);
-      change.customValues = body.customValues;
-    }
-    if (body.statusId && body.statusId !== task.statusId) {
-      const values = patch.customValues ?? task.customValues;
-      requireFilled(meta, values, 'before changing status');
-    }
-    if (moving) {
-      patch.listId = listId;
-      change.listId = listId;
-    }
-    if (moving || reparenting || body.afterId !== undefined || body.beforeId !== undefined) {
-      patch.position = await positionFor(a.ws, listId, body.afterId, body.beforeId, parentTaskId);
-    }
+    return { results };
+  });
 
-    const updated = await a.ws.tx(async (ws) => {
-      const [row] = await ws.update(tasks, eq(tasks.id, id), patch);
-      if (moving) {
-        // Subtasks, at every depth, travel with their parent.
-        const subs = await descendantsOf(ws, id);
-        const keep = new Set(meta.tags.map((t) => t.id));
-        for (const sub of subs) await ws.update(tasks, eq(tasks.id, sub.id), { listId, tagIds: sub.tagIds.filter((t) => keep.has(t)) });
-        await ws.delete(taskLists, and(eq(taskLists.taskId, id), eq(taskLists.listId, listId))!);
-        const fromSpaceId = (await ws.one(lists, eq(lists.id, task.listId)))!.spaceId;
-        if (fromSpaceId !== meta.list.spaceId) await rekeyAfterMove(ws, meta.list.spaceId, [id, ...subs.map((s) => s.id)]);
+  /** Deletes many tasks (and their subtasks) in one statement, after checking each. */
+  app.post('/w/:ws/tasks/bulk-delete', async (req) => {
+    const a = await access(req);
+    const { ids } = parse(bulkDeleteSchema, req.body);
+    const allowed: TaskRow[] = [];
+    const results: BulkResult[] = [];
+    for (const id of new Set(ids)) {
+      try {
+        const task = await loadTask(a, id);
+        requireTaskWrite(a, task.listId, 'tasks.delete');
+        allowed.push(task);
+        results.push({ id, ok: true });
+      } catch (err) {
+        results.push(failure(id, err));
       }
-      return (await ws.one(tasks, eq(tasks.id, row!.id)))!;
-    });
-    if (moving) {
-      // Subtasks may now carry statuses from the old List.
-      await remapTaskStatuses(a.ws, [listId]);
     }
-    const newlyMentioned = body.description !== undefined ? mentionedUserIds(body.description).filter((u) => !mentionedUserIds(task.description).includes(u)) : [];
-    const newlyAssigned = body.assigneeIds ? updated.assigneeIds.filter((u) => !task.assigneeIds.includes(u)) : [];
-    const statusChanged = updated.statusId !== task.statusId && body.statusId !== undefined;
-    await addFollowers(a.ws, id, [...newlyAssigned, ...newlyMentioned]);
-    await notify(a, updated, [
-      { kind: 'mentioned', userIds: newlyMentioned },
-      { kind: 'assigned', userIds: newlyAssigned },
-      ...(statusChanged
-        ? [{
-            kind: 'status_changed' as const,
-            userIds: await followerIds(a.ws, id),
-            data: { statusName: meta.statuses.find((s) => s.id === updated.statusId)?.name },
-          }]
-        : []),
-    ]);
-    if (Object.keys(change).length) {
-      await record(a, { objectType: 'task', objectId: id, action: 'updated', change }, 'task');
-    } else {
-      await record(a, { objectType: 'task', objectId: id, action: 'moved' }, 'task');
+    if (allowed.length) {
+      await a.ws.delete(tasks, inArray(tasks.id, allowed.map((t) => t.id)));
+      for (const t of allowed) await record(a, { objectType: 'task', objectId: t.id, action: 'deleted', change: { title: t.title } }, 'task');
     }
-    const category = (statusId: string) => meta.statuses.find((s) => s.id === statusId)?.category;
-    const finished = statusChanged && ['done', 'closed'].includes(category(updated.statusId) ?? '') && !['done', 'closed'].includes(category(task.statusId) ?? '');
-    if (finished && updated.recurrence && !updated.parentTaskId) {
-      const next = await createNextOccurrence(a, updated, meta);
-      return next ? { task: { ...updated, recurrence: null }, nextTask: next } : { task: { ...updated, recurrence: null } };
-    }
-    return { task: updated };
+    return { results };
   });
 
   app.delete('/w/:ws/tasks/:id', async (req) => {

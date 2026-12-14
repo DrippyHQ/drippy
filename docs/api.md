@@ -123,6 +123,8 @@ Drip keys: `priority`, `due_dates`, `subtasks`, `tags`, `dependencies`, `time_es
 | POST | `/w/:ws/tasks` | `{ listId, title, parentTaskId?, description?, statusId?, priority?, dueDate?, timeEstimate?, assigneeIds?, customValues?, tagIds?, recurrence?, afterId?, beforeId? }` | `tasks.create`, or a guest with edit access to the List |
 | PATCH | `/w/:ws/tasks/:id` | Any of the create fields, plus `listId` to move it and `parentTaskId` (a task, or `null` for top level) to nest or un-nest it | `tasks.edit`, or a guest with edit access. Returns `{ task }`, plus `nextTask` when finishing a repeating task created the next one |
 | DELETE | `/w/:ws/tasks/:id` | — | `tasks.delete` (never guests). Deletes its subtasks |
+| POST | `/w/:ws/tasks/bulk` | `{ ids (1–500), set?, addAssigneeIds?, removeAssigneeIds?, addTagIds?, removeTagIds? }` | Per task, as PATCH. `set` takes the PATCH fields except `afterId`, `beforeId` and `parentTaskId`. Returns `{ results: [{ id, ok: true, task, nextTask? } \| { id, ok: false, status, error }] }`, in the order given; refused tasks don't stop the others |
+| POST | `/w/:ws/tasks/bulk-delete` | `{ ids (1–500) }` | Per task, as DELETE. Deletes the allowed ones in one statement; same `results` shape |
 | POST | `/w/:ws/tasks/:id/lists` | `{ listId }` | Edit access to both Lists, and `multi_list` on for the target Space |
 | DELETE | `/w/:ws/tasks/:id/lists/:listId` | — | Edit access to that List |
 | POST | `/w/:ws/tasks/:id/dependencies` | `{ dependsOnId }` | Edit access to the task, and the other task visible. The task now waits on `dependsOnId`. Refuses itself and loops (`400`). Returns `{ blockedBy, blocking }` |

@@ -20,6 +20,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The "Download workspace export" button no longer stretches across its card.
 
 ### Changed
+- The List bulk bar sends one request for the whole selection (`POST /tasks/bulk`,
+  `/tasks/bulk-delete`) instead of one per task. Single and bulk updates share one `updateTask()`.
+- Subtask trees, parent chains and "waits on" loop checks are each one recursive query, and moving a
+  task tree or renumbering task IDs is one `UPDATE`, instead of a query per level or per row.
+- API tests: test sign-ups no longer turn names with spaces into invalid emails, and the isolation
+  test uses the dependency and search routes that exist (it was skipped before).
 - The web app follows the new design system: warm paper and ink with one teal accent, Bricolage
   Grotesque titles and Inter text, a light sidebar with icons, the "Fill-up drop" logo and favicon,
   status pills with a drop that fills as work moves from To do to Done, and a dashed ring on client

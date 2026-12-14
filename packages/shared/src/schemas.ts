@@ -148,6 +148,20 @@ export const updateTaskSchema = z.object({
   beforeId: id.nullable().optional(),
 });
 export const taskListLinkSchema = z.object({ listId: id });
+/** One change for many tasks. Each task is still checked on its own (rights, required fields, Drips). */
+export const bulkTaskSchema = z
+  .object({
+    ids: z.array(id).min(1).max(500),
+    /** Fields set on every task, as in a single update (no placement or nesting). */
+    set: updateTaskSchema.omit({ afterId: true, beforeId: true, parentTaskId: true }).default({}),
+    addAssigneeIds: z.array(id).max(50).optional(),
+    removeAssigneeIds: z.array(id).max(50).optional(),
+    addTagIds: z.array(id).max(30).optional(),
+    removeTagIds: z.array(id).max(30).optional(),
+  })
+  .refine((b) => !(b.set.assigneeIds && (b.addAssigneeIds || b.removeAssigneeIds)), 'Use set.assigneeIds or add/remove, not both')
+  .refine((b) => !(b.set.tagIds && (b.addTagIds || b.removeTagIds)), 'Use set.tagIds or add/remove, not both');
+export const bulkDeleteSchema = z.object({ ids: z.array(id).min(1).max(500) });
 
 export const tagInputSchema = z.object({ name: z.string().trim().min(1).max(40), color: color });
 export const updateTagSchema = tagInputSchema.partial();
