@@ -72,6 +72,7 @@ export async function seedWorkspace(owner: Client, name = 'Agency') {
     type: 'dropdown',
     config: { options: [{ id: 'ig', label: 'Instagram' }, { id: 'li', label: 'LinkedIn' }] },
   });
+  const { tag } = await owner.post(`${w}/spaces/${space.id}/tags`, { name: 'Seasonal', color: '#0e7c7b' });
   const { task } = await owner.post(`${w}/tasks`, { listId: list.id, title: 'Write launch post', customValues: { [field.id]: 'ig' } });
   const { task: subtask } = await owner.post(`${w}/tasks`, { listId: list.id, title: 'Draft copy', parentTaskId: task.id });
   const { task: hiddenTask } = await owner.post(`${w}/tasks`, { listId: otherList.id, title: 'Internal budget' });
@@ -85,7 +86,7 @@ export async function seedWorkspace(owner: Client, name = 'Agency') {
   const { webhook } = await owner.post(`${w}/webhooks`, { url: 'http://127.0.0.1:9/drippy', events: ['task.created'] });
   const attachment = await upload(owner, `${w}/tasks/${task.id}/attachments`, 'brief.txt', 'text/plain', 'Launch brief');
   const timeEntry = (await owner.post(`${w}/tasks/${task.id}/time`, { minutes: 30 })).entries[0];
-  return { workspace, w, space, folder, list, otherList, field, task, subtask, hiddenTask, comment, view: views[0], role, invite, member: members[0], attachment, apiToken, webhook, timeEntry };
+  return { workspace, w, space, folder, list, otherList, field, tag, task, subtask, hiddenTask, comment, view: views[0], role, invite, member: members[0], attachment, apiToken, webhook, timeEntry };
 }
 
 export async function roleId(owner: Client, w: string, systemKey: string) {

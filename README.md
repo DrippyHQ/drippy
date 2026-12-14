@@ -83,7 +83,7 @@ See [docs/admin-commands.md](docs/admin-commands.md).
 
 ## v1 scope
 
-Workspace › Space › Folder › List › Task with subtasks · tasks in several Lists ·
+Workspace › Space › Folder › List › Task with subtasks at any depth · Space tags · tasks in several Lists ·
 statuses and 8 custom field types · List, Board and Calendar views with filters, sort and grouping ·
 repeating tasks · dependencies · comments and history · four built-in roles · client guests with view or edit access ·
 time tracking · bulk edits from List view · a Ctrl K quick actions menu · live updates · works on phones.

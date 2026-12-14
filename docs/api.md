@@ -102,11 +102,15 @@ Every route that checks a password, token or code is limited to 10 requests a mi
 | POST | `/w/:ws/fields` | `{ scopeType, scopeId, name, type, config? }` | `settings.manage` |
 | PATCH | `/w/:ws/fields/:id` | `{ name?, config? }` | `settings.manage` |
 | DELETE | `/w/:ws/fields/:id` | — | `settings.manage` |
+| GET | `/w/:ws/spaces/:id/tags` | — | Members. `{ tags: [{ id, spaceId, name, color, position }] }` (List meta also has `tags`, for guests too) |
+| POST | `/w/:ws/spaces/:id/tags` | `{ name, color }` | `tasks.edit` (never guests), so people can add a tag while tagging. 409 when the Space has the name already |
+| PATCH | `/w/:ws/tags/:id` | `{ name?, color? }` | `settings.manage` |
+| DELETE | `/w/:ws/tags/:id` | — | `settings.manage`. Takes the tag off every task |
 | GET | `/w/:ws/spaces/:id/overview?today=YYYY-MM-DD` | — | Members (guests `404`). Counts for the Space overview: `{ space, today, totals: { total, open, done, overdue, dueThisWeek, noDueDate, unassigned }, byStatus: [{ name, color, category, count }], byPriority: [{ priority, count }], byAssignee: [{ userId, name, open, overdue }] }`. Top-level tasks in Lists that aren't archived. `today` (the caller's date) defaults to the server's UTC date |
 | GET | `/w/:ws/spaces/:id/drips` | — | Members only. `{ drips: { priority: true, … } }` |
 | PUT | `/w/:ws/spaces/:id/drips` | `{ drips: [{ key, enabled }] }` | `settings.manage`. Only the keys sent change |
 
-Drip keys: `priority`, `due_dates`, `subtasks`, `custom_fields`, `multi_list`, `client_guests`
+Drip keys: `priority`, `due_dates`, `subtasks`, `tags`, `dependencies`, `time_estimates`, `time_tracking`, `custom_fields`, `multi_list`, `task_ids`, `client_guests`
 (see [`packages/shared/src/drips.ts`](../packages/shared/src/drips.ts)). The API enforces
 `subtasks` and `multi_list`; the others switch the UI.
 
@@ -116,8 +120,8 @@ Drip keys: `priority`, `due_dates`, `subtasks`, `custom_fields`, `multi_list`, `
 | --- | --- | --- | --- |
 | GET | `/w/:ws/lists/:id/tasks` | — | Can see the List. All tasks and subtasks whose home is this List, plus tasks linked into it (`linked: true`), each with `commentCount`, `openBlockers` (unfinished tasks it waits on) and `timeSeconds` (time logged; always 0 for guests) |
 | GET | `/w/:ws/tasks/:id` | — | Can see the task's home List or a List it is linked to. `{ task, subtasks, comments, activity, alsoInListIds, attachments, blockedBy, blocking }` (`blockedBy`/`blocking`: `[{ id, title, listId, statusId, dueDate, done }]`, only tasks the caller can see) |
-| POST | `/w/:ws/tasks` | `{ listId, title, parentTaskId?, description?, statusId?, priority?, dueDate?, assigneeIds?, customValues?, recurrence?, afterId?, beforeId? }` | `tasks.create`, or a guest with edit access to the List |
-| PATCH | `/w/:ws/tasks/:id` | Any of the create fields, plus `listId` to move it | `tasks.edit`, or a guest with edit access. Returns `{ task }`, plus `nextTask` when finishing a repeating task created the next one |
+| POST | `/w/:ws/tasks` | `{ listId, title, parentTaskId?, description?, statusId?, priority?, dueDate?, timeEstimate?, assigneeIds?, customValues?, tagIds?, recurrence?, afterId?, beforeId? }` | `tasks.create`, or a guest with edit access to the List |
+| PATCH | `/w/:ws/tasks/:id` | Any of the create fields, plus `listId` to move it and `parentTaskId` (a task, or `null` for top level) to nest or un-nest it | `tasks.edit`, or a guest with edit access. Returns `{ task }`, plus `nextTask` when finishing a repeating task created the next one |
 | DELETE | `/w/:ws/tasks/:id` | — | `tasks.delete` (never guests). Deletes its subtasks |
 | POST | `/w/:ws/tasks/:id/lists` | `{ listId }` | Edit access to both Lists, and `multi_list` on for the target Space |
 | DELETE | `/w/:ws/tasks/:id/lists/:listId` | — | Edit access to that List |
@@ -152,16 +156,21 @@ Rules:
 - `assigneeIds` must be members of the workspace.
 - `customValues` is merged into the task's values; `null` removes one. Each value is validated
   against its field (see [Data model](data-model.md#custom-field-types)).
-- A subtask must be in its parent's List, and subtasks cannot have subtasks.
+- A subtask must be in its parent's List. Subtasks nest to any depth. `parentTaskId` on PATCH nests a
+  task under another (placed by `afterId`/`beforeId` among its new siblings, or last) or, with `null`,
+  makes it top level again. Refused: a task under itself or one of its own subtasks, a repeating task,
+  and a task that also shows in other Lists.
+- `tagIds` must be tags of the List's Space, with the Tags Drip on; it replaces the task's tags.
 - `recurrence` is `{ freq: 'daily' | 'weekly' | 'monthly' | 'yearly', interval?: 1–365, weekdays?: [0–6], monthDay?: 1–31 }`
   (weekdays for weekly, 0 = Sunday; `monthDay` for monthly and yearly, set from the due date the first
   time the task repeats, so a task due on the 31st returns to the 31st after a shorter month), or `null` to stop repeating. Top-level tasks only. When a
   repeating task moves into a done status, a copy is created in the List's first open status, with
-  open copies of its subtasks, due on the next occurrence after its due date (or after today with no
+  open copies of its whole subtask tree, due on the next occurrence after its due date (or after today with no
   due date), skipping dates already past. The rule moves to the copy, so the finished task no longer
   repeats; its history gets a `recurred` entry and webhooks get `task.recurred`.
-- Moving a task to another List (`listId`) moves its subtasks too, and remaps statuses that do not
-  exist in the new List.
+- Moving a task to another List (`listId`) moves its subtasks at every depth too, remaps statuses that
+  do not exist in the new List, and drops tags the new Space does not have. A subtask moves on its
+  own only together with `parentTaskId: null`.
 
 ## Files
 
@@ -177,7 +186,7 @@ Rules:
 
 | Method | Path | Body | Permission |
 | --- | --- | --- | --- |
-| GET | `/w/:ws/lists/:id/export.csv` | — | Can see the List (guests too). CSV with a byte order mark: `ID, Parent ID, Title, Description, Status, Priority, Due Date, Assignees, Assignee Emails, Created At`, then one column per custom field. Parents come first, each followed by its subtasks. Cells starting with `= + - @` are prefixed with `'` so spreadsheets don't run them |
+| GET | `/w/:ws/lists/:id/export.csv` | — | Can see the List (guests too). CSV with a byte order mark: `ID, Parent ID, Title, Description, Status, Priority, Due Date, Assignees, Assignee Emails, Created At`, then one column per custom field. Parents come first, each followed by its subtasks at every depth. Cells starting with `= + - @` are prefixed with `'` so spreadsheets don't run them |
 | POST | `/w/:ws/lists/:id/import` | `{ format: 'csv' \| 'asana' \| 'clickup' \| 'trello', content, dryRun? }` (up to 15 MB of text) | Members with `tasks.create` who can see the List; not guests. Returns `{ created, summary }`, or with `dryRun: true` `{ dryRun, summary, sample }` and nothing is written |
 | GET | `/w/:ws/export` | — | `workspace.manage` (owners). The workspace as JSON in the `workspace:export` format, without password hashes, API tokens, webhook deliveries, invites or webhook secrets |
 
@@ -195,7 +204,8 @@ How an import reads the file:
   first done status when the source marked the task finished. **People** match by email or name;
   anyone else is left unassigned. Both are listed in `summary.unmatchedStatuses` and
   `summary.unmatchedPeople`.
-- Subtasks are one level deep. When the Subtasks Drip is off they come in as ordinary tasks
+- Subtasks keep their depth (a `Parent ID` loop is broken by keeping the task top level). When the
+  Subtasks Drip is off they come in as ordinary tasks
   (`summary.subtasksFlattened`).
 - At most 5,000 tasks per import, written in one transaction, with one `list.imported` activity entry
   and webhook event.

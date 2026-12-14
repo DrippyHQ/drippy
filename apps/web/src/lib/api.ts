@@ -112,12 +112,19 @@ export interface FieldDef {
   config: { options?: { id: string; label: string; color?: string }[] };
   required: boolean;
 }
+export interface Tag {
+  id: string;
+  name: string;
+  color: string;
+}
 export interface ListMeta {
   list: List;
   space: Space;
   statuses: Status[];
   statusesInherited: boolean;
   fields: FieldDef[];
+  /** The Space's tags. */
+  tags: Tag[];
   drips: Record<string, boolean>;
 }
 export type Priority = 'urgent' | 'high' | 'normal' | 'low';
@@ -134,6 +141,7 @@ export interface Task {
   taskKey: string | null;
   assigneeIds: string[];
   customValues: Record<string, unknown>;
+  tagIds: string[];
   /** How the task repeats; null when it doesn't. */
   recurrence: Recurrence | null;
   position: string;

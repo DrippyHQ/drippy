@@ -2342,3 +2342,71 @@ kbd {
     bottom: 12px;
   }
 }
+
+/* tags, nesting */
+.tag-chip {
+  flex: none;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 18px;
+  padding: 0 7px;
+  border-radius: 999px;
+  color: color-mix(in srgb, var(--c) 70%, var(--ink));
+  background: color-mix(in srgb, var(--c) 14%, var(--surface));
+}
+.tag-picker {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.small-chip {
+  height: 22px;
+  padding: 0 8px;
+  font-size: 11.5px;
+}
+.tag-menu {
+  min-width: 220px;
+}
+.tag-menu input {
+  width: 100%;
+  box-sizing: border-box;
+  margin-bottom: 4px;
+}
+.tag-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex: none;
+}
+.menu-note {
+  padding: 6px 8px;
+  margin: 0;
+}
+.link-btn {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+}
+.link-btn:hover {
+  color: var(--accent-ink);
+  text-decoration: underline;
+}
+.parent-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.lv-hint {
+  margin: 0;
+  padding: 8px 14px 10px;
+}
+.lv-name {
+  transition: padding-left 0.12s ease;
+}

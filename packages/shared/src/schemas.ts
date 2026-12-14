@@ -121,6 +121,7 @@ export const createTaskSchema = z.object({
   timeEstimate: timeEstimate.nullable().optional(),
   assigneeIds: z.array(id).max(50).optional(),
   customValues: z.record(z.string(), z.unknown()).optional(),
+  tagIds: z.array(id).max(30).optional(),
   /** Repeat the task; top-level tasks only. */
   recurrence: recurrenceSchema.nullable().optional(),
   /** Put the new task between these two tasks; omit both to add at the end. */
@@ -137,6 +138,9 @@ export const updateTaskSchema = z.object({
   assigneeIds: z.array(id).max(50).optional(),
   /** Merged into the existing values; null removes one. */
   customValues: z.record(z.string(), z.unknown()).optional(),
+  tagIds: z.array(id).max(30).optional(),
+  /** Make the task a subtask of another task in its List, or (null) a top-level task again. */
+  parentTaskId: id.nullable().optional(),
   /** null stops the task repeating. */
   recurrence: recurrenceSchema.nullable().optional(),
   listId: id.optional(),
@@ -144,6 +148,9 @@ export const updateTaskSchema = z.object({
   beforeId: id.nullable().optional(),
 });
 export const taskListLinkSchema = z.object({ listId: id });
+
+export const tagInputSchema = z.object({ name: z.string().trim().min(1).max(40), color: color });
+export const updateTagSchema = tagInputSchema.partial();
 
 export const taskPrefixSchema = z.string().trim().toUpperCase().regex(/^[A-Z][A-Z0-9]{1,9}$/, 'Use 2 to 10 letters or digits, starting with a letter');
 export const putTaskIdsSchema = z.object({ prefix: taskPrefixSchema, startAt: z.number().int().min(1).max(1_000_000_000).optional() });

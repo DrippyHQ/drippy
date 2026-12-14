@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { DRIPS, FIELD_TYPES } from '@drippy/shared';
-import { del, get, patch, post, put, type FieldDef, type Status } from '../lib/api.ts';
+import { del, get, patch, post, put, type FieldDef, type Status, type Tag } from '../lib/api.ts';
 import { useTree, useWsId, useWsMutation } from '../lib/queries.ts';
 
 export function SpaceSettingsPage() {
@@ -43,6 +43,10 @@ export function SpaceSettingsPage() {
       <h2>Custom fields</h2>
       <p className="muted">Fields added here appear on every task in the Space.</p>
       <FieldsEditor ws={ws} spaceId={spaceId} />
+
+      <h2>Tags</h2>
+      <p className="muted">Tags are shared by every List in this Space. Anyone who edits tasks can add one while tagging a task.</p>
+      <TagsEditor ws={ws} spaceId={spaceId} />
 
       <h2>Drips</h2>
       <p className="muted">Turn features on or off for this Space. Off keeps the data; it just hides the feature.</p>
@@ -340,6 +344,48 @@ function DripsEditor({ ws, spaceId }: { ws: string; spaceId: string }) {
           )}
         </div>
       ))}
+    </div>
+  );
+}
+
+function TagsEditor({ ws, spaceId }: { ws: string; spaceId: string }) {
+  const tags = useQuery({
+    queryKey: ['ws', ws, 'tags', spaceId],
+    queryFn: () => get<{ tags: Tag[] }>(`/w/${ws}/spaces/${spaceId}/tags`).then((r) => r.tags),
+  });
+  const [name, setName] = useState('');
+  const create = useWsMutation(ws, () => post(`/w/${ws}/spaces/${spaceId}/tags`, { name, color: PALETTE[(tags.data?.length ?? 0) % PALETTE.length] }));
+  const update = useWsMutation(ws, ({ id, ...body }: { id: string; name?: string; color?: string }) => patch(`/w/${ws}/tags/${id}`, body));
+  const remove = useWsMutation(ws, (id: string) => del(`/w/${ws}/tags/${id}`));
+  const fail = { onError: (err: Error) => alert(err.message) };
+
+  return (
+    <div className="card-box">
+      {tags.data?.length === 0 && <p className="muted small">No tags yet.</p>}
+      {tags.data?.map((t) => (
+        <div key={t.id} className="status-edit">
+          <input type="color" aria-label={`Colour of ${t.name}`} defaultValue={t.color} onBlur={(e) => e.target.value !== t.color && update.mutate({ id: t.id, color: e.target.value }, fail)} />
+          <input
+            className="grow"
+            aria-label="Tag name"
+            defaultValue={t.name}
+            onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== t.name && update.mutate({ id: t.id, name: e.target.value.trim() }, fail)}
+          />
+          <button className="btn small ghost danger" onClick={() => confirm(`Delete the tag "${t.name}"? It comes off every task that has it.`) && remove.mutate(t.id, fail)}>
+            Delete
+          </button>
+        </div>
+      ))}
+      <form
+        className="row gap wrap"
+        onSubmit={(e) => {
+          e.preventDefault();
+          create.mutate(undefined, { onSuccess: () => setName(''), ...fail });
+        }}
+      >
+        <input required maxLength={40} placeholder="Tag name, e.g. Seasonal" value={name} onChange={(e) => setName(e.target.value)} />
+        <button className="btn primary">Add tag</button>
+      </form>
     </div>
   );
 }

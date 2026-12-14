@@ -4,11 +4,13 @@ import { FollowButton } from './FollowButton.tsx';
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { del, patch, post, type Attachment, type ListMeta } from '../lib/api.ts';
-import { keys, useListMeta, useMembers, useSession, useTask, useTaskRights, useTree, useWorkspace } from '../lib/queries.ts';
+import { keys, useListMeta, useMembers, useSession, useTask, useTaskRights, useTasks, useTree, useWorkspace } from '../lib/queries.ts';
 import { MentionText, MentionTextarea } from './Mentions.tsx';
 import { useCreateTask, useDeleteTask, useUpdateTask, type TaskPatch } from '../lib/taskMutations.ts';
 import { DueDate, FieldValue, PeoplePicker, PriorityPicker, RepeatPicker, StatusPill, Face } from './TaskBits.tsx';
 import { InlineInput } from './InlineInput.tsx';
+import { TagPicker } from './TagPicker.tsx';
+import { useSearchParams } from 'react-router';
 
 export function TaskPanel({
   ws,
@@ -35,6 +37,9 @@ export function TaskPanel({
   const remove = useDeleteTask(ws, homeListId);
   const createSub = useCreateTask(ws, homeListId);
   const [addingSub, setAddingSub] = useState(false);
+  const [, setParams] = useSearchParams();
+  const listTasks = useTasks(ws, homeListId);
+  const openTask = (id: string) => setParams((p) => (p.set('task', id), p));
   const [comment, setComment] = useState('');
   const [showHistory, setShowHistory] = useState(false);
 
@@ -100,6 +105,24 @@ export function TaskPanel({
       <TitleEditor key={task.id + task.title} value={task.title} disabled={!canEdit} onSave={(title) => change({ title })} />
 
       <dl className="props">
+        {task.parentTaskId && (
+          <>
+            <dt>Subtask of</dt>
+            <dd className="parent-row">
+              <button className="link-btn ellipsis" onClick={() => openTask(task.parentTaskId!)}>
+                {(() => {
+                  const parent = listTasks.data?.find((t) => t.id === task.parentTaskId);
+                  return parent ? `${parent.taskKey ? `${parent.taskKey} ` : ''}${parent.title}` : 'Parent task';
+                })()}
+              </button>
+              {canEdit && (
+                <button className="btn small ghost" onClick={() => change({ parentTaskId: null })}>
+                  Move to top level
+                </button>
+              )}
+            </dd>
+          </>
+        )}
         <dt>Status</dt>
         <dd>
           <StatusPill
@@ -156,6 +179,22 @@ export function TaskPanel({
             </dd>
           </>
         )}
+        {m.drips.tags && (
+          <>
+            <dt>Tags</dt>
+            <dd>
+              <TagPicker
+                ws={ws}
+                spaceId={m.space.id}
+                tags={m.tags}
+                value={task.tagIds}
+                disabled={!canEdit}
+                canCreate={!!me && !me.isGuest && canEdit}
+                onChange={(tagIds) => change({ tagIds })}
+              />
+            </dd>
+          </>
+        )}
         {m.drips.custom_fields &&
           m.fields.map((f) => (
             <FieldRow key={f.id} name={f.name}>
@@ -197,7 +236,7 @@ export function TaskPanel({
 
       <DescriptionEditor key={task.id + task.updatedAt} value={task.description} disabled={!canEdit} onSave={(description) => change({ description })} />
 
-      {m.drips.subtasks && !task.parentTaskId && (
+      {m.drips.subtasks && (
         <section className="panel-section">
           <h3>Subtasks {subtasks.length > 0 && <span className="muted small">{subtasks.filter((s) => m.statuses.find((x) => x.id === s.statusId)?.category === 'done').length}/{subtasks.length}</span>}</h3>
           {subtasks.map((s) => (
@@ -208,7 +247,9 @@ export function TaskPanel({
                 disabled={!canEdit}
                 onChange={(statusId) => patch(`/w/${ws}/tasks/${s.id}`, { statusId }).then(refresh)}
               />
-              <span className="ellipsis">{s.title}</span>
+              <button className="link-btn ellipsis" onClick={() => openTask(s.id)}>
+                {s.taskKey && <span className="badge mono">{s.taskKey}</span>} {s.title}
+              </button>
             </div>
           ))}
           {rights.create &&

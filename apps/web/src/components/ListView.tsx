@@ -1,7 +1,7 @@
 import { describeRecurrence } from '@drippy/shared';
 import { useState, type Dispatch, type SetStateAction } from 'react';
 import { useSearchParams } from 'react-router';
-import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
+import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent, type DragMoveEvent } from '@dnd-kit/core';
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { generateKeyBetween } from 'fractional-indexing';
@@ -11,7 +11,8 @@ import { useCreateTask, useUpdateTask } from '../lib/taskMutations.ts';
 import { useTaskRights } from '../lib/queries.ts';
 import { DueDate, FieldValue, PeoplePicker, PriorityPicker, StatusPill } from './TaskBits.tsx';
 import { formatDuration } from '../lib/time.ts';
-import { childrenByParent } from '../lib/viewlogic.ts';
+import { childrenByParent, planDrop, type DropPlan, type FlatRow } from '../lib/viewlogic.ts';
+import { TagChips } from './TagPicker.tsx';
 import { QuickAdd } from './QuickAdd.tsx';
 
 interface Props {
@@ -77,9 +78,14 @@ export function ListView(props: Props) {
       {props.groups.map((g) => (
         <GroupBlock key={g.key} group={g} {...props} childMap={children} />
       ))}
+      {props.tree && props.manualOrder && meta.drips.subtasks && (
+        <p className="lv-hint muted small">Drag a task to the right to make it a subtask of the one above it, or to the left to move it out a level.</p>
+      )}
     </div>
   );
 }
+
+const INDENT = 26;
 
 function GroupBlock({
   group,
@@ -106,49 +112,52 @@ function GroupBlock({
     });
   const [open, setOpen] = useState(true);
   const [adding, setAdding] = useState(false);
+  /** Where the row being dragged would land, so it can be drawn at that depth. */
+  const [projected, setProjected] = useState<DropPlan | null>(null);
   const rights = useTaskRights(listId);
   const create = useCreateTask(ws, listId);
   const update = useUpdateTask(ws, listId);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
 
+  // The rows as drawn: open subtasks follow their parent, at any depth.
+  const byId = new Map<string, Task>();
+  const flat: (FlatRow & { task: Task })[] = [];
+  const walk = (t: Task, depth: number, seen: Set<string>) => {
+    if (seen.has(t.id)) return;
+    seen.add(t.id);
+    byId.set(t.id, t);
+    flat.push({ id: t.id, depth, parentId: depth ? t.parentTaskId : null, task: t });
+    if (tree && isOpen(t.id)) for (const c of childMap.get(t.id) ?? []) walk(c, depth + 1, seen);
+  };
+  const seen = new Set<string>();
+  for (const t of group.tasks) walk(t, 0, seen);
+  const nesting = !!(tree && manualOrder && meta.drips.subtasks);
+
+  const plan = (e: DragMoveEvent | DragEndEvent) =>
+    e.over ? planDrop(flat, String(e.active.id), String(e.over.id), nesting ? e.delta.x : 0, INDENT) : null;
+
   const onDragEnd = (e: DragEndEvent) => {
-    if (!e.over || e.active.id === e.over.id) return;
-    const ids = group.tasks.map((t) => t.id);
-    const from = ids.indexOf(String(e.active.id));
-    const to = ids.indexOf(String(e.over.id));
-    const rest = group.tasks.filter((t) => t.id !== e.active.id);
-    const before = rest[to - 1] ?? null; // the task that will sit above
-    const after = rest[to] ?? null; // the task that will sit below
-    if (from < 0 || to < 0) return;
+    setProjected(null);
+    const p = plan(e);
+    const task = byId.get(String(e.active.id));
+    if (!p || !task) return;
+    const parentNow = flat.find((r) => r.id === task.id)?.parentId ?? null;
+    const moved = p.parentId !== parentNow;
+    if (!moved && e.active.id === e.over?.id) return;
+    const after = p.afterId ? byId.get(p.afterId) : undefined;
+    const before = p.beforeId ? byId.get(p.beforeId) : undefined;
     update.mutate({
-      id: String(e.active.id),
-      afterId: before?.id ?? null,
-      beforeId: after?.id ?? null,
-      optimisticPosition: safeKey(before?.position ?? null, after?.position ?? null),
+      id: task.id,
+      ...(moved ? { parentTaskId: p.parentId } : {}),
+      afterId: p.afterId,
+      beforeId: p.beforeId,
+      optimisticPosition: safeKey(after?.position ?? null, before?.position ?? null),
     });
+    // Show where it went: open the new parent.
+    if (moved && p.parentId) setOpened((o) => ({ ...o, [p.parentId!]: true }));
   };
 
   const showHeader = groups.length > 1 || group.key !== 'all';
-  const rowFor = (t: Task, depth: number, sortable: boolean) => {
-    const kids = childMap.get(t.id) ?? [];
-    return (
-      <Row
-        key={t.id}
-        task={t}
-        meta={meta}
-        members={members}
-        depth={depth}
-        canEdit={rights.edit && !t.linked}
-        draggable={sortable && manualOrder && rights.edit && !t.linked}
-        subtaskCount={kids.length}
-        twisty={tree && kids.length > 0 ? { open: isOpen(t.id), toggle: () => setOpened((o) => ({ ...o, [t.id]: !isOpen(t.id) })) } : null}
-        checked={selected.has(t.id)}
-        onCheck={() => toggleSelect(t.id)}
-        onChange={(p) => update.mutate({ id: t.id, ...p })}
-      />
-    );
-  };
-  const withChildren = (t: Task) => [rowFor(t, 0, true), ...(tree && isOpen(t.id) ? (childMap.get(t.id) ?? []).map((c) => rowFor(c, 1, false)) : [])];
   return (
     <section className="lv-group">
       {showHeader && (
@@ -162,9 +171,34 @@ function GroupBlock({
       )}
       {open && (
         <>
-          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
-            <SortableContext items={group.tasks.map((t) => t.id)} strategy={verticalListSortingStrategy}>
-              {group.tasks.flatMap(withChildren)}
+          <DndContext
+            sensors={sensors}
+            collisionDetection={closestCenter}
+            onDragMove={(e) => nesting && setProjected(plan(e))}
+            onDragCancel={() => setProjected(null)}
+            onDragEnd={onDragEnd}
+          >
+            <SortableContext items={flat.map((r) => r.id)} strategy={verticalListSortingStrategy}>
+              {flat.map(({ task: t, depth }) => {
+                const kids = childMap.get(t.id) ?? [];
+                return (
+                  <Row
+                    key={t.id}
+                    task={t}
+                    meta={meta}
+                    members={members}
+                    depth={depth}
+                    dragDepth={projected ? projected.depth : null}
+                    canEdit={rights.edit && !t.linked}
+                    draggable={manualOrder && rights.edit && !t.linked && (depth === 0 || nesting)}
+                    subtaskCount={kids.length}
+                    twisty={tree && kids.length > 0 ? { open: isOpen(t.id), toggle: () => setOpened((o) => ({ ...o, [t.id]: !isOpen(t.id) })) } : null}
+                    checked={selected.has(t.id)}
+                    onCheck={() => toggleSelect(t.id)}
+                    onChange={(p) => update.mutate({ id: t.id, ...p })}
+                  />
+                );
+              })}
             </SortableContext>
           </DndContext>
           {rights.create &&
@@ -200,6 +234,7 @@ function Row({
   draggable,
   subtaskCount,
   depth,
+  dragDepth,
   twisty,
   checked,
   onCheck,
@@ -212,6 +247,8 @@ function Row({
   draggable: boolean;
   subtaskCount: number;
   depth: number;
+  /** While this row is dragged: the depth it would land at. */
+  dragDepth: number | null;
   twisty: { open: boolean; toggle: () => void } | null;
   checked: boolean;
   onCheck: () => void;
@@ -226,7 +263,7 @@ function Row({
     <div
       ref={setNodeRef}
       className={`lv-row task-row ${isDragging ? 'dragging' : ''} ${done ? 'done' : ''} ${checked ? 'selected' : ''} ${depth ? 'nested' : ''}`}
-      style={{ transform: CSS.Transform.toString(transform), transition }}
+      style={{ transform: CSS.Transform.toString(transform && { ...transform, x: 0 }), transition }}
       onClick={() => setParams((p) => (p.set('task', task.id), p))}
       {...attributes}
       {...(draggable ? listeners : {})}
@@ -234,7 +271,7 @@ function Row({
       <span className="lv-check" onClick={(e) => e.stopPropagation()}>
         <input type="checkbox" aria-label={`Select ${task.title}`} checked={checked} onChange={onCheck} />
       </span>
-      <span className="lv-name" style={depth ? { paddingLeft: depth * 26 } : undefined}>
+      <span className="lv-name" style={{ paddingLeft: (isDragging && dragDepth !== null ? dragDepth : depth) * INDENT }}>
         {twisty ? (
           <button
             className="twisty-btn"
@@ -252,6 +289,7 @@ function Row({
         {task.parentTaskId && !depth && <span className="sub-mark">↳</span>}
         {task.taskKey && <span className="badge mono">{task.taskKey}</span>}
         <span className="ellipsis title">{task.title}</span>
+        {meta.drips.tags && <TagChips ids={task.tagIds} tags={meta.tags} />}
         {task.linked && <span className="badge" title="Lives in another List">linked</span>}
         {!!task.openBlockers && (
           <span className="badge dep-badge" title={`Waiting on ${task.openBlockers} unfinished task${task.openBlockers === 1 ? '' : 's'}`}>

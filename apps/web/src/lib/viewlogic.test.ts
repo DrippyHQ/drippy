@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { ViewConfig } from '@drippy/shared';
 import type { ListMeta, Member, Status, Task } from './api.ts';
-import { ME, applyFilters, buildGroups, childrenByParent, closedCount, groupTasks, sortTasks, visibleTasks } from './viewlogic.ts';
+import { ME, applyFilters, buildGroups, childrenByParent, closedCount, groupTasks, planDrop, sortTasks, visibleTasks, type FlatRow } from './viewlogic.ts';
 
 const status = (id: string, category: Status['category']): Status => ({ id, name: id, color: '#888888', category, scopeType: 'space' });
 const STATUSES = [status('todo', 'todo'), status('doing', 'active'), status('done', 'done'), status('closed', 'closed')];
@@ -12,7 +12,8 @@ const meta = (over: Partial<ListMeta> = {}): ListMeta => ({
   statuses: STATUSES,
   statusesInherited: true,
   fields: [{ id: 'f-num', name: 'Budget', type: 'number', scopeType: 'space', scopeId: 'S', config: {}, required: false }],
-  drips: { priority: true, due_dates: true, subtasks: true, custom_fields: true },
+  tags: [{ id: 'tag-a', name: 'Seasonal', color: '#0e7c7b' }],
+  drips: { priority: true, due_dates: true, subtasks: true, custom_fields: true, tags: true },
   ...over,
 });
 
@@ -32,6 +33,7 @@ const task = (over: Partial<Task> = {}): Task => {
     taskKey: null,
     assigneeIds: [],
     customValues: {},
+    tagIds: [],
     recurrence: null,
     position: `a${seq}`,
     createdAt: '',
@@ -264,5 +266,41 @@ describe('List page helpers', () => {
     const map = childrenByParent([parent, b, a]);
     expect(ids(map.get(parent.id)!)).toEqual([a.id, b.id]);
     expect(map.has(a.id)).toBe(false);
+  });
+});
+
+describe('planDrop: drag to reorder, nest and un-nest', () => {
+  // A
+  //   A1
+  //   A2
+  // B
+  // C
+  const rows: FlatRow[] = [
+    { id: 'A', depth: 0, parentId: null },
+    { id: 'A1', depth: 1, parentId: 'A' },
+    { id: 'A2', depth: 1, parentId: 'A' },
+    { id: 'B', depth: 0, parentId: null },
+    { id: 'C', depth: 0, parentId: null },
+  ];
+  it('reorders top-level tasks without nesting', () => {
+    expect(planDrop(rows, 'C', 'B', 0, 26)).toEqual({ parentId: null, depth: 0, afterId: 'A', beforeId: 'B' });
+  });
+  it('nests a task under the one above when dragged right in place', () => {
+    expect(planDrop(rows, 'C', 'C', 30, 26)).toEqual({ parentId: 'B', depth: 1, afterId: null, beforeId: null });
+  });
+  it('moves a subtask out a level when dragged left, placing it after its old parent', () => {
+    expect(planDrop(rows, 'A2', 'A2', -30, 26)).toEqual({ parentId: null, depth: 0, afterId: 'A', beforeId: 'B' });
+  });
+  it('lets a subtask go one level deeper, under its sibling', () => {
+    expect(planDrop(rows, 'A2', 'A2', 30, 26)).toEqual({ parentId: 'A1', depth: 2, afterId: null, beforeId: null });
+  });
+  it('keeps a row between two subtasks inside their parent', () => {
+    expect(planDrop(rows, 'C', 'A2', -60, 26)).toMatchObject({ parentId: 'A', depth: 1, afterId: 'A1', beforeId: 'A2' });
+  });
+  it('never drops a task inside its own subtasks', () => {
+    expect(planDrop(rows, 'A', 'A2', 0, 26)).toBeNull();
+  });
+  it('cannot nest the first row, which has nothing above it', () => {
+    expect(planDrop(rows, 'A', 'A', 80, 26)).toMatchObject({ parentId: null, depth: 0 });
   });
 });

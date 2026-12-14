@@ -31,7 +31,7 @@ Workspace
     │   └── List     lists.folder_id
     └── List         lists.folder_id is null
         └── Task     tasks.list_id
-            └── Subtask   tasks.parent_task_id (one level)
+            └── Subtask   tasks.parent_task_id (any depth; a subtask lives in its parent's List)
 ```
 
 Spaces, Folders and Lists have `position` (fractional key) and `archived`. Deleting a Space or
@@ -43,6 +43,7 @@ Folder deletes everything inside it.
 | --- | --- | --- |
 | `statuses` | Space or List (`scope_type`, `scope_id`) | Ordered workflow states, each with a colour and a category: `todo`, `active` or `done` |
 | `field_defs` | Space or List | Custom fields: `type` and `config` (options for dropdown and labels) |
+| `tags` | Space | Tags shared by every List in the Space: `name` (unique per Space, ignoring case), `color`, `position` |
 | `drips` | Space | Feature toggles: one row per (Space, key) that differs from the default |
 | `views` | List | Saved views: `type` (`list`, `board` or `calendar`) and `config` (filters, sort, group-by, show subtasks) |
 
@@ -60,7 +61,7 @@ and a Board view grouped by status.
 
 | Table | Purpose |
 | --- | --- |
-| `tasks` | Title, description, `status_id`, `priority` (`urgent`, `high`, `normal`, `low` or null), `due_date`, `assignee_ids` (uuid array), `custom_values` (JSONB keyed by field id), `recurrence` (JSONB repeat rule or null), `position` |
+| `tasks` | Title, description, `status_id`, `priority` (`urgent`, `high`, `normal`, `low` or null), `due_date`, `assignee_ids` (uuid array), `custom_values` (JSONB keyed by field id), `tag_ids` (uuid array of the Space's tags), `recurrence` (JSONB repeat rule or null), `position` |
 | `task_followers` | Who follows a task (`following = true`), and who unfollowed on purpose (`false`, so being assigned again doesn't re-follow) |
 | `task_dependencies` | `task_id` waits on `depends_on_id` (any task in the workspace, any List). No self-links; loops are refused by the API |
 | `time_entries` | Time a person spent on a task: `spent_on` (day), `seconds`, optional `note`. A running timer has `started_at` and `seconds` null; a partial unique index allows one per person per workspace |
@@ -68,7 +69,10 @@ and a Board view grouped by status.
 | `comments` | Plain-text comments. Only the author can edit; the author or anyone with `members.manage` can delete |
 | `activity` | Append-only log of every change: actor, object, action, change. Shown as task history |
 
-Indexes cover workspace + List + position, task parents, assignees (GIN) and custom values (GIN).
+Indexes cover workspace + List + position, task parents, assignees (GIN), tags (GIN) and custom values (GIN).
+
+A deleted tag is taken off every task (`array_remove`). A task that moves to a List in another
+Space keeps only the tags that Space has (none, since tags belong to one Space).
 
 ## Custom field types
 

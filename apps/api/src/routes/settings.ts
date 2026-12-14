@@ -1,11 +1,12 @@
 import type { FastifyInstance } from 'fastify';
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
-import { createFieldSchema, DRIP_SETTINGS, overviewQuerySchema, putDripsSchema, putStatusesSchema, putTaskIdsSchema, scopeSchema, updateFieldSchema } from '@drippy/shared';
+import { createFieldSchema, DRIP_SETTINGS, tagInputSchema, updateTagSchema, overviewQuerySchema, putDripsSchema, putStatusesSchema, putTaskIdsSchema, scopeSchema, updateFieldSchema } from '@drippy/shared';
 import { access, parse } from '../server.ts';
-import { drips, fieldDefs, spaces, statuses } from '../db/schema.ts';
+import { drips, fieldDefs, spaces, statuses, tags } from '../db/schema.ts';
+import { removeTagFromTasks, spaceTags } from '../data/tags.ts';
 import { atEnd, between } from '../lib/position.ts';
-import { badRequest, conflict, notFound } from '../lib/errors.ts';
+import { badRequest, conflict, forbidden, notFound } from '../lib/errors.ts';
 import { listMeta, listsInScope, remapTaskStatuses, requireScope, spaceDrips, spaceDripSettings } from '../data/meta.ts';
 import { spaceOverview } from '../data/overview.ts';
 import { record } from '../data/activity.ts';
@@ -134,6 +135,61 @@ export function settingsRoutes(app: FastifyInstance) {
     if (!field) throw notFound();
     // Values stay on tasks (harmless, and recoverable) but are no longer shown.
     await record(a, { objectType: 'field', objectId: id, action: 'deleted', change: { name: field.name } }, 'settings');
+    return { ok: true };
+  });
+
+  // ------------------------------------------------------------ tags
+
+  app.get('/w/:ws/spaces/:id/tags', async (req) => {
+    const a = await access(req);
+    if (a.isGuest) throw notFound();
+    const { id } = parse(idParam, req.params);
+    await requireScope(a.ws, 'space', id);
+    return { tags: await spaceTags(a.ws, id) };
+  });
+
+  /** Anyone who edits tasks can add a tag while tagging; renaming and deleting is a setting. */
+  app.post('/w/:ws/spaces/:id/tags', async (req) => {
+    const a = await access(req);
+    if (a.isGuest) throw forbidden();
+    a.require('tasks.edit');
+    const { id } = parse(idParam, req.params);
+    await requireScope(a.ws, 'space', id);
+    const body = parse(tagInputSchema, req.body);
+    const existing = await spaceTags(a.ws, id);
+    if (existing.some((t) => t.name.toLowerCase() === body.name.toLowerCase())) throw conflict(`This Space already has a tag "${body.name}"`);
+    const tag = await a.ws.insert(tags, { spaceId: id, ...body, position: atEnd(existing.at(-1)?.position) });
+    await record(a, { objectType: 'space', objectId: id, action: 'tag_created', change: { name: tag.name } }, 'settings');
+    return { tag };
+  });
+
+  app.patch('/w/:ws/tags/:id', async (req) => {
+    const a = await access(req);
+    a.require('settings.manage');
+    const { id } = parse(idParam, req.params);
+    const body = parse(updateTagSchema, req.body);
+    const tag = await a.ws.one(tags, eq(tags.id, id));
+    if (!tag) throw notFound();
+    if (body.name && body.name.toLowerCase() !== tag.name.toLowerCase()) {
+      const clash = (await spaceTags(a.ws, tag.spaceId)).some((t) => t.id !== id && t.name.toLowerCase() === body.name!.toLowerCase());
+      if (clash) throw conflict(`This Space already has a tag "${body.name}"`);
+    }
+    const [updated] = await a.ws.update(tags, eq(tags.id, id), body);
+    await record(a, { objectType: 'space', objectId: tag.spaceId, action: 'tag_updated', change: { tagId: id, ...body } }, 'settings');
+    return { tag: updated };
+  });
+
+  app.delete('/w/:ws/tags/:id', async (req) => {
+    const a = await access(req);
+    a.require('settings.manage');
+    const { id } = parse(idParam, req.params);
+    const tag = await a.ws.tx(async (ws) => {
+      const [row] = await ws.delete(tags, eq(tags.id, id));
+      if (row) await removeTagFromTasks(ws, id);
+      return row;
+    });
+    if (!tag) throw notFound();
+    await record(a, { objectType: 'space', objectId: tag.spaceId, action: 'tag_deleted', change: { name: tag.name } }, 'settings');
     return { ok: true };
   });
 

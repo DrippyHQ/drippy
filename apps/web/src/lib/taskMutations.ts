@@ -11,6 +11,8 @@ export interface TaskPatch {
   timeEstimate?: number | null;
   assigneeIds?: string[];
   customValues?: Record<string, unknown>;
+  tagIds?: string[];
+  parentTaskId?: string | null;
   recurrence?: Task['recurrence'];
   listId?: string;
   afterId?: string | null;

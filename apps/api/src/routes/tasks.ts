@@ -24,6 +24,8 @@ import { addFollowers, followerIds } from '../data/followers.ts';
 import { dependenciesOf, openBlockerCounts } from '../data/dependencies.ts';
 import { timeTotals } from '../data/time.ts';
 import { giveKeys, rekeyAfterMove, taskIdForKey } from '../data/taskkeys.ts';
+import { ancestorIds, descendantsOf } from '../data/subtasks.ts';
+import { checkTagIds } from '../data/tags.ts';
 import type { Access } from '../data/access.ts';
 import type { Scoped } from '../data/scoped.ts';
 
@@ -128,29 +130,32 @@ async function createNextOccurrence(a: Access, task: TaskRow, meta: Awaited<Retu
       dueDate: nextDueDate(task.dueDate, rule, today),
       assigneeIds: task.assigneeIds,
       customValues: task.customValues,
+      tagIds: task.tagIds,
       recurrence: rule,
       timeEstimate: task.timeEstimate,
       position,
       createdBy: a.userId,
     });
-    const subs = await ws.select(tasks, { where: eq(tasks.parentTaskId, task.id), orderBy: [tasks.position] });
-    if (subs.length)
-      await ws.insertMany(
-        tasks,
-        subs.map((s) => ({
-          listId: task.listId,
-          parentTaskId: created.id,
-          title: s.title,
-          description: s.description,
-          statusId: open.id,
-          priority: s.priority,
-          assigneeIds: s.assigneeIds,
-          customValues: s.customValues,
-          position: s.position,
-          createdBy: a.userId,
-        })),
-      );
-    await giveKeys(ws, meta.list.spaceId, [created.id, ...subs.map((s) => s.id)]);
+    // Fresh copies of the whole subtask tree, parents before children.
+    const subs = await descendantsOf(ws, task.id);
+    const copyOf = new Map<string, string>([[task.id, created.id]]);
+    for (const s of subs) {
+      const copy = await ws.insert(tasks, {
+        listId: task.listId,
+        parentTaskId: copyOf.get(s.parentTaskId!) ?? created.id,
+        title: s.title,
+        description: s.description,
+        statusId: open.id,
+        priority: s.priority,
+        assigneeIds: s.assigneeIds,
+        customValues: s.customValues,
+        tagIds: s.tagIds,
+        position: s.position,
+        createdBy: a.userId,
+      });
+      copyOf.set(s.id, copy.id);
+    }
+    await giveKeys(ws, meta.list.spaceId, [...copyOf.values()]);
     return ws.one(tasks, eq(tasks.id, created.id));
   });
   if (!next) return null;
@@ -158,6 +163,11 @@ async function createNextOccurrence(a: Access, task: TaskRow, meta: Awaited<Retu
   await record(a, { objectType: 'task', objectId: task.id, action: 'recurred', change: { nextTaskId: next.id, dueDate: next.dueDate } }, 'task');
   await addFollowers(a.ws, next.id, await followerIds(a.ws, task.id));
   return next;
+}
+
+function tagsFor(meta: Awaited<ReturnType<typeof listMeta>>, tagIds: string[]) {
+  if (tagIds.length && !meta.drips.tags) throw badRequest('Tags are turned off in this Space');
+  return checkTagIds(meta.tags.map((t) => t.id), tagIds);
 }
 
 export function taskRoutes(app: FastifyInstance) {
@@ -239,8 +249,8 @@ export function taskRoutes(app: FastifyInstance) {
       if (!meta.drips.subtasks) throw badRequest('Subtasks are turned off in this Space');
       const parent = await a.ws.one(tasks, eq(tasks.id, parentTaskId));
       if (!parent || parent.listId !== body.listId) throw badRequest('Parent task must be in the same List');
-      if (parent.parentTaskId) throw badRequest('Subtasks cannot have their own subtasks');
     }
+    const tagIds = body.tagIds?.length ? tagsFor(meta, body.tagIds) : [];
     const statusId = body.statusId ?? meta.statuses.find((s) => s.category !== 'closed')?.id;
     if (!statusId || !meta.statuses.some((s) => s.id === statusId)) throw badRequest('Status does not belong to this List');
     await checkAssignees(a.ws, body.assigneeIds);
@@ -258,6 +268,7 @@ export function taskRoutes(app: FastifyInstance) {
       timeEstimate: body.timeEstimate ?? null,
       assigneeIds: body.assigneeIds ?? [],
       customValues,
+      tagIds,
       recurrence: body.recurrence ?? null,
       position: await positionFor(a.ws, body.listId, body.afterId, body.beforeId, parentTaskId),
       createdBy: a.userId,
@@ -283,14 +294,37 @@ export function taskRoutes(app: FastifyInstance) {
     const moving = body.listId && body.listId !== task.listId;
     const listId = moving ? body.listId! : task.listId;
     if (moving) {
-      if (task.parentTaskId) throw badRequest('Move the parent task instead');
+      if (task.parentTaskId && body.parentTaskId !== null) throw badRequest('Move the parent task instead, or make this a top-level task first');
       requireTaskWrite(a, listId, 'tasks.edit');
     }
     const meta = await listMeta(a.ws, listId);
+    const parentTaskId = body.parentTaskId === undefined ? task.parentTaskId : body.parentTaskId;
+    const reparenting = body.parentTaskId !== undefined && body.parentTaskId !== task.parentTaskId;
+    if (reparenting && parentTaskId) {
+      if (!meta.drips.subtasks) throw badRequest('Subtasks are turned off in this Space');
+      if (parentTaskId === id) throw badRequest('A task cannot be its own subtask');
+      const parent = await a.ws.one(tasks, eq(tasks.id, parentTaskId));
+      if (!parent || parent.listId !== listId) throw badRequest('Parent task must be in the same List');
+      if ((await ancestorIds(a.ws, parent)).includes(id)) throw badRequest('A task cannot go under one of its own subtasks');
+      if (body.recurrence ?? task.recurrence) throw badRequest('Repeating tasks cannot be subtasks; stop it repeating first');
+      const links = await a.ws.select(taskLists, { where: eq(taskLists.taskId, id) });
+      if (links.length) throw badRequest('Subtasks stay with their parent; remove this task from its other Lists first');
+    }
 
     const patch: Partial<typeof tasks.$inferInsert> = { updatedAt: new Date() };
     const change: Record<string, unknown> = {};
-    if (body.recurrence && task.parentTaskId) throw badRequest('Subtasks cannot repeat; make the parent task repeat');
+    if (body.recurrence && parentTaskId) throw badRequest('Subtasks cannot repeat; make the parent task repeat');
+    if (body.tagIds) {
+      patch.tagIds = tagsFor(meta, body.tagIds);
+      change.tagIds = patch.tagIds;
+    } else if (moving && meta.list.spaceId !== (await listMeta(a.ws, task.listId)).list.spaceId) {
+      // Tags belong to a Space: keep only the ones the new Space has.
+      patch.tagIds = task.tagIds.filter((t) => meta.tags.some((x) => x.id === t));
+    }
+    if (reparenting) {
+      patch.parentTaskId = parentTaskId;
+      change.parentTaskId = parentTaskId;
+    }
     for (const k of ['title', 'description', 'priority', 'dueDate', 'timeEstimate', 'assigneeIds', 'recurrence'] as const) {
       if (body[k] !== undefined) {
         (patch as Record<string, unknown>)[k] = body[k];
@@ -317,15 +351,17 @@ export function taskRoutes(app: FastifyInstance) {
       patch.listId = listId;
       change.listId = listId;
     }
-    if (moving || body.afterId !== undefined || body.beforeId !== undefined) {
-      patch.position = await positionFor(a.ws, listId, body.afterId, body.beforeId, task.parentTaskId);
+    if (moving || reparenting || body.afterId !== undefined || body.beforeId !== undefined) {
+      patch.position = await positionFor(a.ws, listId, body.afterId, body.beforeId, parentTaskId);
     }
 
     const updated = await a.ws.tx(async (ws) => {
       const [row] = await ws.update(tasks, eq(tasks.id, id), patch);
       if (moving) {
-        // Subtasks travel with their parent.
-        const subs = await ws.update(tasks, eq(tasks.parentTaskId, id), { listId });
+        // Subtasks, at every depth, travel with their parent.
+        const subs = await descendantsOf(ws, id);
+        const keep = new Set(meta.tags.map((t) => t.id));
+        for (const sub of subs) await ws.update(tasks, eq(tasks.id, sub.id), { listId, tagIds: sub.tagIds.filter((t) => keep.has(t)) });
         await ws.delete(taskLists, and(eq(taskLists.taskId, id), eq(taskLists.listId, listId))!);
         const fromSpaceId = (await ws.one(lists, eq(lists.id, task.listId)))!.spaceId;
         if (fromSpaceId !== meta.list.spaceId) await rekeyAfterMove(ws, meta.list.spaceId, [id, ...subs.map((s) => s.id)]);

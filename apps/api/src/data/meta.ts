@@ -3,6 +3,7 @@ import { resolveDripSettings, resolveDrips } from '@drippy/shared';
 import type { Scoped } from './scoped.ts';
 import { drips, fieldDefs, lists, spaces, statuses, tasks } from '../db/schema.ts';
 import { notFound } from '../lib/errors.ts';
+import { spaceTags } from './tags.ts';
 
 type StatusRow = typeof statuses.$inferSelect;
 
@@ -27,7 +28,7 @@ export async function listMeta(ws: Scoped, listId: string) {
   const list = await ws.one(lists, eq(lists.id, listId));
   if (!list) throw notFound('List not found');
   const space = await ws.one(spaces, eq(spaces.id, list.spaceId));
-  const [st, fields, dripRows] = await Promise.all([
+  const [st, fields, dripRows, tagRows] = await Promise.all([
     effectiveStatuses(ws, list),
     ws.select(fieldDefs, {
       where: or(
@@ -37,6 +38,7 @@ export async function listMeta(ws: Scoped, listId: string) {
       orderBy: [fieldDefs.position],
     }),
     ws.select(drips, { where: eq(drips.spaceId, list.spaceId) }),
+    spaceTags(ws, list.spaceId),
   ]);
   return {
     list,
@@ -44,6 +46,7 @@ export async function listMeta(ws: Scoped, listId: string) {
     statuses: st,
     statusesInherited: st[0]?.scopeType !== 'list',
     fields,
+    tags: tagRows.map(({ id, name, color }) => ({ id, name, color })),
     drips: resolveDrips(dripRows),
     dripSettings: resolveDripSettings(dripRows),
   };

@@ -30,6 +30,12 @@ export const DRIPS = [
     defaultEnabled: true,
   },
   {
+    key: 'tags',
+    name: 'Tags',
+    description: 'Label tasks with tags shared across the Space, and filter by them.',
+    defaultEnabled: true,
+  },
+  {
     key: 'dependencies',
     name: 'Dependencies',
     description: 'Link tasks: blocked by, blocking, related. A task cannot be finished while a task blocking it is open.',

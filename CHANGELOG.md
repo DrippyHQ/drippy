@@ -32,6 +32,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   (status, assign to me, due date, delete), a Time column (logged / estimate), a `*` on required field
   columns, and a "New task" button in the page header.
 - A "Show closed · N" toggle in the view toolbar, and empty states that say why nothing shows.
+- Space tags (the new Tags Drip, on by default): a `tags` table per Space and `tasks.tag_ids`, tag chips
+  in List view, a tag picker in the task panel that can add new tags, a Tags section in Space
+  settings, and a Tag filter. Migration `0017_space_tags`.
+- Subtasks at any depth. Drag a row right in List view to nest it under the row above, or left to move
+  it out; the task panel has "Move to top level". `PATCH /tasks/:id` takes `parentTaskId`. Moving,
+  repeating, CSV export and import all carry the whole tree.
 - An MCP server at `/api/mcp`, so Claude and other AI assistants can search, read, create and update
   tasks, assign people, comment and log time, as the person who connected them. Sign-in is OAuth with
   a consent page that picks the workspace; each connection is an API token you can revoke. Settings →

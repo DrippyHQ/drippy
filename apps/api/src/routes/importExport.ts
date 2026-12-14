@@ -107,6 +107,16 @@ function planImport(rows: ImportRow[], meta: Meta, people: Map<string, string>) 
   const byTitle = new Map(rows.map((r) => [r.title.toLowerCase(), r]));
   let subtasksSkipped = 0;
 
+  const parentOf = (r: (typeof rows)[number]) => (r.parentKey ? (keys.get(r.parentKey) ?? byTitle.get(r.parentKey.toLowerCase())) : undefined);
+  /** True when following parents up from `from` reaches `target` (or loops). */
+  const leadsBackTo = (from: (typeof rows)[number], target: (typeof rows)[number]) => {
+    const seen = new Set<unknown>();
+    for (let cur: (typeof rows)[number] | undefined = from; cur; cur = parentOf(cur)) {
+      if (cur === target || seen.has(cur)) return true;
+      seen.add(cur);
+    }
+    return false;
+  };
   const planned = rows.map((r) => {
     let statusId = r.status ? statusByName.get(r.status.toLowerCase()) : undefined;
     if (!statusId) {
@@ -123,8 +133,8 @@ function planImport(rows: ImportRow[], meta: Meta, people: Map<string, string>) 
       ),
     ];
     // Asana names the parent task; other formats give its id.
-    let parent = r.parentKey ? (keys.get(r.parentKey) ?? byTitle.get(r.parentKey.toLowerCase())) : undefined;
-    if (parent && (parent === r || parent.parentKey)) parent = undefined; // one level of subtasks only
+    let parent = r.parentKey ? parentOf(r) : undefined;
+    if (parent && leadsBackTo(parent, r)) parent = undefined; // a parent loop in the file: keep the task top level
     if (parent && !meta.drips.subtasks) {
       subtasksSkipped++;
       parent = undefined;
@@ -163,8 +173,18 @@ export function importExportRoutes(app: FastifyInstance) {
     const emails = new Map(people.rows.map((p) => [p.id, a.isGuest ? p.name : p.email]));
     const names = new Map(people.rows.map((p) => [p.id, p.name]));
     const status = new Map(meta.statuses.map((s) => [s.id, s.name]));
-    // Parents first, each followed by its subtasks.
-    const ordered = rows.filter((t) => !t.parentTaskId).flatMap((t) => [t, ...rows.filter((s) => s.parentTaskId === t.id)]);
+    // Parents first, each followed by its subtasks at every depth.
+    const childrenOf = new Map<string | null, typeof rows>();
+    for (const t of rows) childrenOf.set(t.parentTaskId, [...(childrenOf.get(t.parentTaskId) ?? []), t]);
+    const ordered: typeof rows = [];
+    const seen = new Set<string>();
+    const walk = (t: (typeof rows)[number]) => {
+      if (seen.has(t.id)) return;
+      seen.add(t.id);
+      ordered.push(t);
+      for (const c of childrenOf.get(t.id) ?? []) walk(c);
+    };
+    for (const t of rows) if (!t.parentTaskId || !rows.some((p) => p.id === t.parentTaskId)) walk(t);
     const header = ['ID', 'Parent ID', 'Title', 'Description', 'Status', 'Priority', 'Due Date', 'Assignees', 'Assignee Emails', 'Created At', ...meta.fields.map((f) => f.name)];
     const body = ordered.map((t) => [
       t.id,
@@ -234,16 +254,28 @@ export function importExportRoutes(app: FastifyInstance) {
       const parents = planned.filter((p) => !p.parentKey);
       const parentRows = await insertChunks(ws, parents.map((p) => values(p, null, (pos = atEnd(pos)))));
       parents.forEach((p, i) => idByKey.set(p.row.key, parentRows[i]!.id));
+      // Then subtasks, one depth at a time, each level under rows already made.
       const subs = planned.filter((p) => p.parentKey);
-      const subRows = await insertChunks(
-        ws,
-        subs.map((p) => {
-          const parentId = idByKey.get(p.parentKey!)!;
-          const position = atEnd(subPos.get(parentId) ?? null);
-          subPos.set(parentId, position);
-          return values(p, parentId, position);
-        }),
-      );
+      const subRows: { id: string }[] = [];
+      let waiting = subs;
+      while (waiting.length) {
+        const ready = waiting.filter((p) => idByKey.has(p.parentKey!));
+        // A parent the plan dropped (subtasks off): the rest go in at the top level.
+        const level = ready.length ? ready : waiting;
+        const rowsAdded = await insertChunks(
+          ws,
+          level.map((p) => {
+            const parentId = idByKey.get(p.parentKey!) ?? null;
+            if (!parentId) return values(p, null, (pos = atEnd(pos)));
+            const position = atEnd(subPos.get(parentId) ?? null);
+            subPos.set(parentId, position);
+            return values(p, parentId, position);
+          }),
+        );
+        level.forEach((p, i) => idByKey.set(p.row.key, rowsAdded[i]!.id));
+        subRows.push(...rowsAdded);
+        waiting = waiting.filter((p) => !level.includes(p));
+      }
       await giveKeys(ws, meta.list.spaceId, [...parentRows, ...subRows].map((t) => t.id));
       return parentRows.length + subs.length;
     });

@@ -35,9 +35,16 @@ so Drippy doesn't read as another dark-sidebar, rainbow-status project tool.
 - **Show closed:** when the List has a Closed status, the view toolbar shows a "Show closed · N" chip
   (N is the closed top-level tasks). Closed tasks, and everything under them, stay out of every view
   until it is on. Saving the view keeps the choice.
-- **Subtask tree:** in List view, a task with subtasks has a ▸ button that opens them under it, and
-  "Expand all" opens every one. Turning on the "Subtasks" checkbox lists subtasks as rows of their own
-  instead.
+- **Subtask tree:** in List view, a task with subtasks has a ▸ button that opens them under it, at any
+  depth, and "Expand all" opens every one. Turning on the "Subtasks" checkbox lists subtasks as rows of
+  their own instead.
+- **Drag to nest:** in manual order with no grouping, drag a row right (26px a level) to make it a
+  subtask of the row above, or left to move it out a level; up and down still reorder. The row shows
+  the depth it will land at while you drag. `planDrop` in `lib/viewlogic.ts` decides where it lands
+  (unit tested). The task panel also has "Subtask of … · Move to top level".
+- **Tags:** Space tags show as small tinted chips after a task's name and in the task panel, where
+  "+ Tag" picks tags or adds a new one by typing its name. Space settings rename, recolour and delete
+  them; views filter by Tag.
 - **Bulk select:** each row has a checkbox (the header one selects every shown task). While tasks are
   selected a bar at the bottom sets a status, assigns them to you, sets a due date or deletes them.
   Each task is saved on its own, so required fields, blockers and rights still apply; the bar lists the

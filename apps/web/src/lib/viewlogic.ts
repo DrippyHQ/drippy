@@ -21,6 +21,8 @@ function valueOf(task: Task, field: string): unknown {
       return task.dueDate;
     case 'estimate':
       return task.timeEstimate;
+    case 'tags':
+      return task.tagIds;
     case 'title':
       return task.title;
     default:
@@ -240,4 +242,50 @@ export function childrenByParent(tasks: Task[]): Map<string, Task[]> {
   }
   for (const list of out.values()) list.sort((a, b) => (a.position < b.position ? -1 : a.position > b.position ? 1 : 0));
   return out;
+}
+
+/** One row of a List view as drawn: subtasks follow their parent, one step deeper. */
+export interface FlatRow {
+  id: string;
+  depth: number;
+  parentId: string | null;
+}
+
+export interface DropPlan {
+  parentId: string | null;
+  depth: number;
+  /** The siblings the task lands between, for its new position. */
+  afterId: string | null;
+  beforeId: string | null;
+}
+
+/**
+ * Where a dragged row lands. Moving it up or down puts it between the rows
+ * there; moving it right by `indent` px or more makes it a subtask of the
+ * row above it, and left moves it out a level. It can't land deeper than one
+ * step below the row above, or shallower than the row below (that would split
+ * the tree), and never inside its own subtasks.
+ */
+export function planDrop(rows: FlatRow[], activeId: string, overId: string, deltaX: number, indent: number): DropPlan | null {
+  const from = rows.findIndex((r) => r.id === activeId);
+  const to = rows.findIndex((r) => r.id === overId);
+  if (from < 0 || to < 0) return null;
+  const active = rows[from]!;
+  let end = from + 1;
+  while (end < rows.length && rows[end]!.depth > active.depth) end++;
+  if (to > from && to < end) return null; // onto its own subtasks
+  const rest = [...rows.slice(0, from), ...rows.slice(end)];
+  const ins = to === from ? from : to > from ? rest.findIndex((r) => r.id === overId) + 1 : rest.findIndex((r) => r.id === overId);
+  const above = rest[ins - 1];
+  const below = rest[ins];
+  const max = above ? above.depth + 1 : 0;
+  const min = below ? Math.min(below.depth, max) : 0;
+  const depth = Math.max(min, Math.min(max, active.depth + Math.round(deltaX / indent)));
+  let parent: FlatRow | undefined = above;
+  while (parent && parent.depth > depth - 1) parent = rest.find((r) => r.id === parent!.parentId);
+  const parentId = depth === 0 ? null : (parent?.id ?? null);
+  const siblings = rest.map((r, i) => ({ r, i })).filter(({ r }) => r.parentId === parentId && r.depth === depth);
+  const after = [...siblings].reverse().find(({ i }) => i < ins)?.r ?? null;
+  const before = siblings.find(({ i }) => i >= ins)?.r ?? null;
+  return { parentId, depth, afterId: after?.id ?? null, beforeId: before?.id ?? null };
 }

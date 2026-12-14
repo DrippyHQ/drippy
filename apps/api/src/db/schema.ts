@@ -311,6 +311,26 @@ export const fieldDefs = pgTable(
   (t) => [index('field_defs_scope_idx').on(t.workspaceId, t.scopeType, t.scopeId)],
 );
 
+/** Tags belong to a Space; tasks in its Lists carry them in tasks.tag_ids. */
+export const tags = pgTable(
+  'tags',
+  {
+    id: pk(),
+    workspaceId: workspaceRef(),
+    spaceId: uuid('space_id').notNull(),
+    name: text('name').notNull(),
+    color: text('color').notNull(),
+    position: position('position').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('tags_ws_space_idx').on(t.workspaceId, t.spaceId),
+    wsUnique('tags_ws_id_uq', t),
+    uniqueIndex('tags_space_name_uq').on(t.spaceId, sql`lower(${t.name})`),
+    wsFk('tags_space_fk', [t.workspaceId, t.spaceId], [spaces.workspaceId, spaces.id]).onDelete('cascade'),
+  ],
+);
+
 /** Drips: per-Space feature toggles. Configuration only in v1. */
 export const drips = pgTable(
   'drips',
@@ -365,6 +385,8 @@ export const tasks = pgTable(
     taskKey: text('task_key'),
     assigneeIds: uuid('assignee_ids').array().notNull().default(sql`'{}'::uuid[]`),
     customValues: jsonb('custom_values').$type<Record<string, unknown>>().notNull().default({}),
+    /** Tags from the Space of the task's List. */
+    tagIds: uuid('tag_ids').array().notNull().default(sql`'{}'::uuid[]`),
     /** How the task repeats (see @drippy/shared recurrence). Moves to the next copy when this one is finished. */
     recurrence: jsonb('recurrence').$type<Recurrence>(),
     position: position('position').notNull(),
@@ -381,6 +403,7 @@ export const tasks = pgTable(
     index('tasks_parent_idx').on(t.parentTaskId),
     index('tasks_assignees_idx').using('gin', t.assigneeIds),
     index('tasks_custom_values_idx').using('gin', t.customValues),
+    index('tasks_tags_idx').using('gin', t.tagIds),
   ],
 );
 
@@ -684,6 +707,7 @@ export const TENANT_TABLES = {
   lists,
   statuses,
   fieldDefs,
+  tags,
   drips,
   views,
   tasks,

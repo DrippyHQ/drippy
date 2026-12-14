@@ -15,11 +15,11 @@ Defined in [`packages/shared/src/permissions.ts`](../packages/shared/src/permiss
 | `workspace.manage` | Rename the workspace and change its settings |
 | `members.manage` | Invite, remove and change the role of members and guests; set guest shares; delete anyone's comment |
 | `structure.manage` | Create, rename, archive and delete Spaces, Folders and Lists |
-| `settings.manage` | Edit statuses, custom fields and Drips |
+| `settings.manage` | Edit statuses, custom fields, tags and Drips |
 | `integrations.manage` | Add, change and delete webhooks |
 | `views.manage` | Create, edit and delete saved views |
 | `tasks.create` | Create tasks |
-| `tasks.edit` | Edit tasks |
+| `tasks.edit` | Edit tasks; add new tags while tagging (guests can tag with existing tags only) |
 | `tasks.delete` | Delete tasks |
 | `comments.create` | Write comments |
 

@@ -41,6 +41,8 @@ function choices(meta: ListMeta, members: Member[]): FieldChoice[] {
       ops: ['is', 'is_not', 'empty', 'not_empty'],
       values: Object.entries(PRIORITY_META).map(([value, m]) => ({ value, label: m.label })),
     });
+  if (meta.drips.tags && meta.tags.length)
+    out.push({ key: 'tags', label: 'Tag', ops: ['is', 'is_not', 'empty', 'not_empty'], values: meta.tags.map((t) => ({ value: t.id, label: t.name })) });
   if (meta.drips.due_dates) out.push({ key: 'due', label: 'Due date', ops: ['before', 'after', 'empty', 'not_empty'], input: 'date' });
   for (const f of meta.fields) {
     const key = `cf:${f.id}`;
