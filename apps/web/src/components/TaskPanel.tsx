@@ -7,7 +7,7 @@ import { DueDate, Estimate, FieldValue, TaskKey, PeoplePicker, PriorityPicker, S
 import { QuickAdd } from './QuickAdd.tsx';
 import { Dependencies } from './Dependencies.tsx';
 import { initials } from '../lib/viewlogic.ts';
-import { isFilled, subtaskEstimateTotals } from '@drippy/shared';
+import { containsMention, isFilled, subtaskEstimateTotals } from '@drippy/shared';
 import { MentionComposer } from './MentionComposer.tsx';
 import { TimeTrackingPanel } from './TimeTrackingPanel.tsx';
 
@@ -25,11 +25,12 @@ export function TaskPanel({
 }) {
   const qc = useQueryClient();
   const { data, error } = useTask(ws, taskId);
-  const homeListId = data?.task.listId ?? viewingListId;
+  const tree = useTree(ws);
+  const taskHomeListId = data?.task.listId;
+  const homeListId = taskHomeListId && tree.data && !tree.data.lists.some((l) => l.id === taskHomeListId) ? viewingListId : taskHomeListId ?? viewingListId;
   const meta = useListMeta(ws, homeListId);
   const members = useMembers(ws).data ?? [];
   const session = useSession();
-  const tree = useTree(ws);
   const rights = useTaskRights(homeListId);
   const canManageMembers = useCan()('members.manage');
   const update = useUpdateTask(ws, homeListId);
@@ -75,7 +76,7 @@ export function TaskPanel({
     if (!comment.trim()) return;
     const validMentionIds = mentionIds.filter((id) => {
       const member = members.find((x) => x.userId === id);
-      return member && comment.toLocaleLowerCase().includes(`@${member.name}`.toLocaleLowerCase());
+      return member && containsMention(comment, member.name);
     });
     await post(`/w/${ws}/tasks/${taskId}/comments`, { body: comment, mentionIds: validMentionIds });
     setComment('');

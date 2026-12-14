@@ -20,14 +20,17 @@ export function notificationRoutes(app: FastifyInstance) {
       .where(and(a.ws.inWs(notifications), eq(notifications.recipientId, a.userId)))
       .orderBy(desc(notifications.createdAt))
       .limit(100);
-    const visible = [];
+    const visible: (typeof rows[number] & { targetListId: string })[] = [];
     for (const row of rows) {
       try {
-        if (a.canSeeList(row.task.listId)) visible.push(row);
-        else if ((await a.ws.select(taskLists, { where: eq(taskLists.taskId, row.task.id) })).some((link) => a.canSeeList(link.listId))) visible.push(row);
+        if (a.canSeeList(row.task.listId)) visible.push({ ...row, targetListId: row.task.listId });
+        else {
+          const visibleLink = (await a.ws.select(taskLists, { where: eq(taskLists.taskId, row.task.id) })).find((link) => a.canSeeList(link.listId));
+          if (visibleLink) visible.push({ ...row, targetListId: visibleLink.listId });
+        }
       } catch { /* hidden items are omitted */ }
     }
-    return { notifications: visible.map(({ notification, task, comment, actor }) => ({ ...notification, task: { id: task.id, title: task.title, listId: task.listId }, comment: { body: comment.body }, actor: actor ? { id: actor.id, name: actor.name } : null })), unreadCount: visible.filter(({ notification }) => !notification.readAt).length };
+    return { notifications: visible.map(({ notification, task, comment, actor, targetListId }) => ({ ...notification, task: { id: task.id, title: task.title, listId: targetListId }, comment: { body: comment.body }, actor: actor ? { id: actor.id, name: actor.name } : null })), unreadCount: visible.filter(({ notification }) => !notification.readAt).length };
   });
 
   app.patch('/w/:ws/notifications/:id/read', async (req) => {

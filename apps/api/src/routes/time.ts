@@ -3,13 +3,27 @@ import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { createTimeEntrySchema, startTimerSchema } from '@drippy/shared';
 import { access, parse } from '../server.ts';
-import { timeEntries, users } from '../db/schema.ts';
+import { taskLists, timeEntries, users } from '../db/schema.ts';
 import { badRequest, conflict, notFound } from '../lib/errors.ts';
 import { listMeta } from '../data/meta.ts';
 import { record } from '../data/activity.ts';
 import { loadTask, requireTaskWrite } from './tasks.ts';
 
 const idParam = z.object({ id: z.uuid() });
+
+async function requireTimeWrite(a: Awaited<ReturnType<typeof access>>, task: { id: string; listId: string }) {
+  if (!a.isGuest || a.canSeeList(task.listId)) {
+    requireTaskWrite(a, task.listId, 'tasks.edit');
+    return;
+  }
+  const links = await a.ws.select(taskLists, { where: eq(taskLists.taskId, task.id) });
+  const editable = links.find((link) => a.editableListIds?.has(link.listId));
+  if (!editable) {
+    a.requireList(task.listId, 'edit');
+    return;
+  }
+  a.requireList(editable.listId, 'edit');
+}
 
 export function timeRoutes(app: FastifyInstance) {
   app.get('/w/:ws/tasks/:id/time', async (req) => {
@@ -34,7 +48,7 @@ export function timeRoutes(app: FastifyInstance) {
     const a = await access(req);
     const { id } = parse(idParam, req.params);
     const task = await loadTask(a, id);
-    requireTaskWrite(a, task.listId, 'tasks.edit');
+    await requireTimeWrite(a, task);
     if (!(await listMeta(a.ws, task.listId)).drips.time_tracking) throw badRequest('Time tracking is turned off in this Space');
     const body = parse(createTimeEntrySchema, req.body);
     const entry = await a.ws.insert(timeEntries, { taskId: id, userId: a.userId, ...body, startedAt: null, endedAt: null });
@@ -46,7 +60,7 @@ export function timeRoutes(app: FastifyInstance) {
     const a = await access(req);
     const { id } = parse(idParam, req.params);
     const task = await loadTask(a, id);
-    requireTaskWrite(a, task.listId, 'tasks.edit');
+    await requireTimeWrite(a, task);
     if (!(await listMeta(a.ws, task.listId)).drips.time_tracking) throw badRequest('Time tracking is turned off in this Space');
     const { description } = parse(startTimerSchema, req.body ?? {});
     const active = await a.ws.one(timeEntries, and(eq(timeEntries.userId, a.userId), sql`${timeEntries.startedAt} is not null`, isNull(timeEntries.endedAt))!);
@@ -66,7 +80,7 @@ export function timeRoutes(app: FastifyInstance) {
     const a = await access(req);
     const { id } = parse(idParam, req.params);
     const task = await loadTask(a, id);
-    requireTaskWrite(a, task.listId, 'tasks.edit');
+    await requireTimeWrite(a, task);
     const active = await a.ws.one(timeEntries, and(eq(timeEntries.taskId, id), eq(timeEntries.userId, a.userId), sql`${timeEntries.startedAt} is not null`, isNull(timeEntries.endedAt))!);
     if (!active) throw notFound('No running timer for this task');
     const endedAt = new Date();
@@ -83,7 +97,7 @@ export function timeRoutes(app: FastifyInstance) {
     const entry = await a.ws.one(timeEntries, eq(timeEntries.id, id));
     if (!entry) throw notFound('Time entry not found');
     const task = await loadTask(a, entry.taskId);
-    requireTaskWrite(a, task.listId, 'tasks.edit');
+    await requireTimeWrite(a, task);
     if (entry.userId !== a.userId && !a.can('members.manage')) throw notFound('Time entry not found');
     if (entry.startedAt && !entry.endedAt) throw badRequest('Stop the timer before deleting this entry');
     await a.ws.delete(timeEntries, eq(timeEntries.id, id));

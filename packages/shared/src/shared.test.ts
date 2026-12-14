@@ -3,6 +3,7 @@ import { isFilled, missingRequired, validateFieldValue } from './fields.ts';
 import { putStatusesSchema, viewConfigSchema, createViewSchema, taskPrefixSchema, normalizeTaskKey, createTaskLinkSchema, taskSearchSchema } from './schemas.ts';
 import { DRIPS, resolveDripSettings, resolveDrips } from './drips.ts';
 import { MAX_ESTIMATE_MINUTES, formatDuration, parseDuration, subtaskEstimateTotals } from './duration.ts';
+import { containsMention } from './mentions.ts';
 
 const S = '0190a0b0-0000-7000-8000-000000000001';
 const st = (name: string, category: string) => ({ name, color: '#888888', category });
@@ -181,6 +182,16 @@ describe('durations', () => {
     expect(formatDuration(0)).toBe('0m');
     expect(formatDuration(null)).toBe('');
     for (const n of [0, 1, 59, 60, 61, 150, 6000]) expect(parseDuration(formatDuration(n))).toBe(n);
+  });
+});
+
+describe('mentions', () => {
+  it('matches a full @name without matching a longer name prefix', () => {
+    expect(containsMention('Please review this, @Ann.', 'Ann')).toBe(true);
+    expect(containsMention('Thanks @Ann-Marie', 'Ann-Marie')).toBe(true);
+    expect(containsMention('Please ask @Anna', 'Ann')).toBe(false);
+    expect(containsMention('Please ask @Ann_Lee', 'Ann')).toBe(false);
+    expect(containsMention('Please ask @ann!', 'Ann')).toBe(true);
   });
 });
 

@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { and, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
-import { createCommentSchema, updateCommentSchema } from '@drippy/shared';
+import { containsMention, createCommentSchema, updateCommentSchema } from '@drippy/shared';
 import { access, parse } from '../server.ts';
 import { comments, members, notifications, users } from '../db/schema.ts';
 import { forbidden, notFound } from '../lib/errors.ts';
@@ -26,7 +26,7 @@ export function commentRoutes(app: FastifyInstance) {
         .innerJoin(users, eq(users.id, members.userId))
         .where(and(a.ws.inWs(members), inArray(members.userId, uniqueMentionIds)));
       if (mentioned.length !== uniqueMentionIds.length) throw forbidden('Mentions must be workspace members');
-      if (mentioned.some((m) => !body.toLocaleLowerCase().includes(`@${m.name}`.toLocaleLowerCase())))
+      if (mentioned.some((m) => !containsMention(body, m.name)))
         throw forbidden('Each mentioned member must appear in the comment');
     }
     const comment = await a.ws.insert(comments, { taskId: task.id, authorId: a.userId, body });

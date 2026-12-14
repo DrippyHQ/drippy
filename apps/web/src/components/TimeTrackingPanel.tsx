@@ -5,6 +5,7 @@ import { keys, useSession } from '../lib/queries.ts';
 import { parseDuration } from '@drippy/shared';
 
 function durationLabel(seconds: number) {
+  if (seconds <= 0) return '0m';
   const totalMinutes = Math.floor(seconds / 60);
   const hours = Math.floor(totalMinutes / 60);
   const minutes = totalMinutes % 60;
@@ -30,15 +31,17 @@ export function TimeTrackingPanel({ ws, taskId, canEdit, canManageMembers, enabl
     return () => window.clearInterval(timer);
   }, [entries]);
 
-  async function mutate(path: string, body?: unknown, method: 'POST' | 'DELETE' = 'POST') {
+  async function mutate(path: string, body?: unknown, method: 'POST' | 'DELETE' = 'POST'): Promise<boolean> {
     setError('');
     try {
       if (method === 'DELETE') await del(path);
       else await post(path, body ?? {});
       await qc.invalidateQueries({ queryKey });
       await qc.invalidateQueries({ queryKey: keys.task(ws, taskId) });
+      return true;
     } catch (err) {
       setError((err as Error).message);
+      return false;
     }
   }
 
@@ -46,9 +49,10 @@ export function TimeTrackingPanel({ ws, taskId, canEdit, canManageMembers, enabl
     try {
       const minutes = parseDuration(duration);
       if (!minutes) throw new Error('Enter a duration greater than zero');
-      await mutate(`/w/${ws}/tasks/${taskId}/time-entries`, { durationSeconds: minutes * 60, description });
-      setDuration('');
-      setDescription('');
+      if (await mutate(`/w/${ws}/tasks/${taskId}/time-entries`, { durationSeconds: minutes * 60, description })) {
+        setDuration('');
+        setDescription('');
+      }
     } catch (err) {
       setError((err as Error).message);
     }
@@ -58,6 +62,8 @@ export function TimeTrackingPanel({ ws, taskId, canEdit, canManageMembers, enabl
     if (e.startedAt && !e.endedAt) return sum + Math.max(0, Math.floor((now - new Date(e.startedAt).getTime()) / 1000));
     return sum;
   }, 0);
+
+  if (!enabled && entries.length === 0) return null;
 
   return (
     <section className="panel-section time-tracking">
@@ -78,7 +84,7 @@ export function TimeTrackingPanel({ ws, taskId, canEdit, canManageMembers, enabl
           <span className="time-entry-icon">{entry.startedAt && !entry.endedAt ? '◉' : '◷'}</span>
           <span className="grow"><b>{entry.user?.name ?? 'Former member'}</b>{entry.description && <span className="muted"> · {entry.description}</span>}</span>
           <span className="mono small">{durationLabel(seconds)}</span>
-          {canEdit && (entry.userId === session.data?.user.id || canManageMembers) && entry.endedAt && <button className="icon-btn" title="Delete time entry" onClick={() => mutate(`/w/${ws}/time-entries/${entry.id}`, undefined, 'DELETE')}>×</button>}
+          {canEdit && (entry.userId === session.data?.user.id || canManageMembers) && (!entry.startedAt || entry.endedAt) && <button className="icon-btn" title="Delete time entry" onClick={() => mutate(`/w/${ws}/time-entries/${entry.id}`, undefined, 'DELETE')}>×</button>}
         </div>;
       })}</div>}
     </section>
