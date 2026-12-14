@@ -4,6 +4,7 @@ import { z } from 'zod';
 import {
   createTaskSchema,
   missingRequired,
+  normalizeTaskKey,
   taskListLinkSchema,
   updateTaskSchema,
   validateFieldValue,
@@ -18,6 +19,7 @@ import { listMeta, remapTaskStatuses } from '../data/meta.ts';
 import { record } from '../data/activity.ts';
 import type { Access } from '../data/access.ts';
 import type { Scoped } from '../data/scoped.ts';
+import { giveKeys, rekeyAfterMove, taskIdForKey } from '../data/taskkeys.ts';
 
 const idParam = z.object({ id: z.uuid() });
 type TaskRow = typeof tasks.$inferSelect;
@@ -123,6 +125,16 @@ export function taskRoutes(app: FastifyInstance) {
     };
   });
 
+  /** Finds a task by its ID ("MKT-42"), current or old. */
+  app.get('/w/:ws/tasks/key/:key', async (req) => {
+    const a = await access(req);
+    const { key } = parse(z.object({ key: z.string().max(40) }), req.params);
+    const normal = normalizeTaskKey(key);
+    const taskId = normal ? await taskIdForKey(a.ws, normal) : null;
+    if (!taskId) throw notFound('Task not found');
+    return { task: await loadTask(a, taskId) };
+  });
+
   /** One task with its subtasks, comments, history and the Lists it is in. */
   app.get('/w/:ws/tasks/:id', async (req) => {
     const a = await access(req);
@@ -180,8 +192,10 @@ export function taskRoutes(app: FastifyInstance) {
       position: await positionFor(a.ws, body.listId, body.afterId, body.beforeId, parentTaskId),
       createdBy: a.userId,
     });
+    await giveKeys(a.ws, meta.list.spaceId, [task.id]);
+    const created = (await a.ws.one(tasks, eq(tasks.id, task.id)))!;
     await record(a, { objectType: 'task', objectId: task.id, action: 'created', change: { title: task.title } }, 'task');
-    return { task };
+    return { task: created };
   });
 
   app.patch('/w/:ws/tasks/:id', async (req) => {
@@ -236,12 +250,18 @@ export function taskRoutes(app: FastifyInstance) {
       patch.position = await positionFor(a.ws, listId, body.afterId, body.beforeId, task.parentTaskId);
     }
 
+    const fromSpaceId = moving ? (await a.ws.one(lists, eq(lists.id, task.listId)))?.spaceId : undefined;
     const updated = await a.ws.tx(async (ws) => {
       const [row] = await ws.update(tasks, eq(tasks.id, id), patch);
       if (moving) {
         // Subtasks travel with their parent.
-        await ws.update(tasks, eq(tasks.parentTaskId, id), { listId });
+        const subs = await ws.update(tasks, eq(tasks.parentTaskId, id), { listId });
         await ws.delete(taskLists, and(eq(taskLists.taskId, id), eq(taskLists.listId, listId))!);
+        // A new Space means new task IDs (or none); the old ones keep resolving.
+        if (fromSpaceId !== meta.list.spaceId) {
+          await rekeyAfterMove(ws, meta.list.spaceId, [id, ...subs.map((s) => s.id)]);
+          return (await ws.one(tasks, eq(tasks.id, id)))!;
+        }
       }
       return row!;
     });

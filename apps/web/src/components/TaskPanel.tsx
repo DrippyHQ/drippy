@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { del, patch, post, type ListMeta } from '../lib/api.ts';
 import { keys, useListMeta, useMembers, useSession, useTask, useTaskRights, useTree } from '../lib/queries.ts';
 import { useCreateTask, useDeleteTask, useUpdateTask, type TaskPatch } from '../lib/taskMutations.ts';
-import { DueDate, Estimate, FieldValue, PeoplePicker, PriorityPicker, StatusPill, hue } from './TaskBits.tsx';
+import { DueDate, Estimate, FieldValue, TaskKey, PeoplePicker, PriorityPicker, StatusPill, hue } from './TaskBits.tsx';
 import { QuickAdd } from './QuickAdd.tsx';
 import { initials } from '../lib/viewlogic.ts';
 import { isFilled, subtaskEstimateTotals } from '@drippy/shared';
@@ -76,6 +76,7 @@ export function TaskPanel({
   return (
     <Drawer onClose={onClose}>
       <div className="panel-top">
+        {m.drips.task_ids && <TaskKey ws={ws} value={task.taskKey} copy />}
         <span className="muted small">
           {m.space.name} / {m.list.name}
         </span>

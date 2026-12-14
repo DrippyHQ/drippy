@@ -55,6 +55,9 @@ export interface Space {
   color: string;
   position: string;
   archived: boolean;
+  /** Task IDs: set once a prefix is chosen. */
+  taskPrefix: string | null;
+  nextTaskNumber: number;
 }
 export interface Folder {
   id: string;
@@ -113,6 +116,8 @@ export interface Task {
   dueDate: string | null;
   /** Whole minutes. */
   timeEstimate: number | null;
+  /** Like "MKT-42", when the task's Space uses task IDs. */
+  taskKey: string | null;
   assigneeIds: string[];
   customValues: Record<string, unknown>;
   position: string;

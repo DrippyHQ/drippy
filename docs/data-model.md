@@ -34,7 +34,8 @@ Workspace
 ```
 
 Spaces, Folders and Lists have `position` (fractional key) and `archived`. Deleting a Space or
-Folder deletes everything inside it.
+Folder deletes everything inside it. Spaces also hold `task_prefix` and `next_task_number` for
+[task IDs](#task-ids).
 
 ## Settings (metadata)
 
@@ -63,12 +64,31 @@ and a Board view grouped by status.
 
 | Table | Purpose |
 | --- | --- |
-| `tasks` | Title, description, `status_id`, `priority` (`urgent`, `high`, `normal`, `low` or null), `due_date`, `time_estimate` (whole minutes), `assignee_ids` (uuid array), `custom_values` (JSONB keyed by field id), `position` |
+| `tasks` | Title, description, `status_id`, `priority` (`urgent`, `high`, `normal`, `low` or null), `due_date`, `time_estimate` (whole minutes), `task_key` (current task ID, like `MKT-42`), `assignee_ids` (uuid array), `custom_values` (JSONB keyed by field id), `position` |
 | `task_lists` | Shows a task in extra Lists without copying it (needs the "Tasks in several Lists" Drip). The task's home List stays `tasks.list_id` |
+| `task_keys` | Every task ID a task has had: (workspace, key) → task. Old IDs keep resolving |
 | `comments` | Plain-text comments. Only the author can edit; the author or anyone with `members.manage` can delete |
 | `activity` | Append-only log of every change: actor, object, action, change. Shown as task history |
 
 Indexes cover workspace + List + position, task parents, assignees (GIN) and custom values (GIN).
+
+## Task IDs
+
+A Space with the Task IDs Drip on and a `task_prefix` (2 to 10 letters or digits, starting with a
+letter, upper case, unique in the workspace) numbers its tasks: `MKT-1`, `MKT-2`, … Subtasks get
+their own numbers. `next_task_number` is the number the next task gets; one row update hands out
+numbers, so concurrent creates never share one, and numbers are never reused.
+
+- Setting a prefix the first time numbers every existing task in the Space, oldest first, from
+  the chosen start (default 1), and turns the Drip on.
+- A new prefix renames every ID in the Space (`MKT-7` becomes `SAL-7`).
+- A task moved to another Space gets that Space's next number, or no ID if it has none.
+  Subtasks move with it.
+- Turning the Drip off keeps IDs but stops numbering; turning it back on numbers the tasks
+  created meanwhile, oldest first.
+- Every ID a task has had stays in `task_keys`, so old links keep working, until another task
+  takes the same ID (for example after another Space takes over the old prefix). Deleting a task
+  removes its IDs; deleting a Space frees its prefix.
 
 ## Custom field types
 

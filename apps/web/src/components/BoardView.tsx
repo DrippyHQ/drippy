@@ -160,7 +160,9 @@ function Card({ task, meta, members, overlay }: { task: Task; meta: ListMeta; me
           ))}
         </div>
       )}
-      <div className="card-title">{task.title}</div>
+      <div className="card-title">
+        {meta.drips.task_ids && task.taskKey && <span className="task-key">{task.taskKey}</span>} {task.title}
+      </div>
       <div className="card-meta">
         <Avatars ids={task.assigneeIds} members={members} />
         <span className="grow" />

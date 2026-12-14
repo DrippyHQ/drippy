@@ -12,3 +12,4 @@ export const notFound = (what = 'Not found') => new HttpError(404, what, 'not_fo
 export const forbidden = (what = 'You do not have permission to do that') => new HttpError(403, what, 'forbidden');
 export const badRequest = (what: string) => new HttpError(400, what, 'bad_request');
 export const unauthorized = () => new HttpError(401, 'Please sign in', 'unauthorized');
+export const conflict = (what: string) => new HttpError(409, what, 'conflict');

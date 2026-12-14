@@ -336,3 +336,25 @@ export function TextCell({
     />
   );
 }
+
+/** A task's ID, like MKT-42. Click to copy a link to the task. */
+export function TaskKey({ ws, value, copy = false }: { ws?: string; value: string | null; copy?: boolean }) {
+  const [copied, setCopied] = useState(false);
+  if (!value) return null;
+  if (!copy || !ws) return <span className="task-key">{value}</span>;
+  return (
+    <button
+      className="task-key copy"
+      title="Copy a link to this task"
+      onClick={(e) => {
+        e.stopPropagation();
+        void navigator.clipboard.writeText(`${location.origin}/w/${ws}/t/${value}`).then(() => {
+          setCopied(true);
+          setTimeout(() => setCopied(false), 1500);
+        });
+      }}
+    >
+      {copied ? 'Link copied' : value}
+    </button>
+  );
+}

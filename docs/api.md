@@ -73,17 +73,19 @@ contract for every body below.
 | PATCH | `/w/:ws/fields/:id` | `{ name?, config?, required? }` | `settings.manage` |
 | DELETE | `/w/:ws/fields/:id` | — | `settings.manage` |
 | GET | `/w/:ws/spaces/:id/drips` | — | Members only. `{ drips: { priority: true, … } }` |
-| PUT | `/w/:ws/spaces/:id/drips` | `{ drips: [{ key, enabled }] }` | `settings.manage`. Only the keys sent change |
+| PUT | `/w/:ws/spaces/:id/drips` | `{ drips: [{ key, enabled }] }` | `settings.manage`. Only the keys sent change; a Drip's settings survive switching it. Turning on `task_ids` needs a prefix first (`400`) |
+| PUT | `/w/:ws/spaces/:id/task-ids` | `{ prefix, startAt? }` | `settings.manage`. Sets the Space's [task ID](data-model.md#task-ids) prefix and turns task IDs on. `409` if another Space uses the prefix. `startAt` is the next number; once IDs are in use it can only go up |
 
-Drip keys: `priority`, `due_dates`, `subtasks`, `time_estimates`, `custom_fields`, `multi_list`, `client_guests`
+Drip keys: `priority`, `due_dates`, `subtasks`, `time_estimates`, `custom_fields`, `multi_list`, `task_ids`, `client_guests`
 (see [`packages/shared/src/drips.ts`](../packages/shared/src/drips.ts)). The API enforces
-`subtasks` and `multi_list`; the others switch the UI.
+`subtasks`, `multi_list` and `task_ids`; the others switch the UI.
 
 ## Tasks
 
 | Method | Path | Body | Permission |
 | --- | --- | --- | --- |
 | GET | `/w/:ws/lists/:id/tasks` | — | Can see the List. All tasks and subtasks whose home is this List, plus tasks linked into it (`linked: true`), each with `commentCount` |
+| GET | `/w/:ws/tasks/key/:key` | — | Finds a task by a current or old task ID (`mkt-42` works). `404` unless the caller can see the task. `{ task }` |
 | GET | `/w/:ws/tasks/:id` | — | Can see the task's home List or a List it is linked to. `{ task, subtasks, comments, activity, alsoInListIds }` |
 | POST | `/w/:ws/tasks` | `{ listId, title, parentTaskId?, description?, statusId?, priority?, dueDate?, timeEstimate?, assigneeIds?, customValues?, afterId?, beforeId? }` | `tasks.create`, or a guest with edit access to the List |
 | PATCH | `/w/:ws/tasks/:id` | Any of the create fields, plus `listId` to move it | `tasks.edit`, or a guest with edit access |

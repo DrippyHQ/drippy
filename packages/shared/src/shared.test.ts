@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { isFilled, missingRequired, validateFieldValue } from './fields.ts';
-import { putStatusesSchema, viewConfigSchema, createViewSchema } from './schemas.ts';
+import { putStatusesSchema, viewConfigSchema, createViewSchema, taskPrefixSchema, normalizeTaskKey } from './schemas.ts';
 import { DRIPS, resolveDrips } from './drips.ts';
 import { MAX_ESTIMATE_MINUTES, formatDuration, parseDuration, subtaskEstimateTotals } from './duration.ts';
 
@@ -201,5 +201,26 @@ describe('subtask estimate totals', () => {
     const totals = subtaskEstimateTotals([t('x', 'y', 10), t('y', 'x', 20)]);
     for (const v of totals.values()) expect(v).toBeGreaterThanOrEqual(0);
     expect(totals.size).toBe(2);
+  });
+});
+
+describe('task ID formats', () => {
+  it('accepts 2 to 10 letters or digits starting with a letter, and upper-cases them', () => {
+    expect(taskPrefixSchema.parse('mkt')).toBe('MKT');
+    expect(taskPrefixSchema.parse(' Q4 ')).toBe('Q4');
+    expect(taskPrefixSchema.parse('ABCDEFGHIJ')).toBe('ABCDEFGHIJ');
+  });
+  it('refuses prefixes that are too short or long, start with a digit, or have symbols', () => {
+    for (const bad of ['M', 'ABCDEFGHIJK', '4Q', 'MK-T', 'MK T', 'MKT_', '', 'ÄBC']) {
+      expect(taskPrefixSchema.safeParse(bad).success, bad).toBe(false);
+    }
+  });
+  it('reads task IDs in any case, drops leading zeros, and refuses other text', () => {
+    expect(normalizeTaskKey('mkt-42')).toBe('MKT-42');
+    expect(normalizeTaskKey(' MKT-007 ')).toBe('MKT-7');
+    for (const bad of ['MKT42', 'MKT-', '-42', 'MKT-4a', '42-MKT', 'M-1', 'MKT-12345678901']) expect(normalizeTaskKey(bad), bad).toBeNull();
+  });
+  it('has a Task IDs Drip that is off by default', () => {
+    expect(resolveDrips([]).task_ids).toBe(false);
   });
 });

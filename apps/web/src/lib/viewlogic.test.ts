@@ -8,7 +8,7 @@ const STATUSES = [status('todo', 'todo'), status('doing', 'active'), status('don
 
 const meta = (over: Partial<ListMeta> = {}): ListMeta => ({
   list: { id: 'L', spaceId: 'S', folderId: null, name: 'List', position: 'a0', archived: false },
-  space: { id: 'S', name: 'Space', color: '#000000', position: 'a0', archived: false } as ListMeta['space'],
+  space: { id: 'S', name: 'Space', color: '#000000', position: 'a0', archived: false, taskPrefix: null, nextTaskNumber: 1 },
   statuses: STATUSES,
   statusesInherited: true,
   fields: [{ id: 'f-num', name: 'Budget', type: 'number', scopeType: 'space', scopeId: 'S', config: {}, required: false }],
@@ -29,6 +29,7 @@ const task = (over: Partial<Task> = {}): Task => {
     priority: null,
     dueDate: null,
     timeEstimate: null,
+    taskKey: null,
     assigneeIds: [],
     customValues: {},
     position: `a${seq}`,

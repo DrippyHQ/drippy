@@ -47,6 +47,12 @@ export const DRIPS = [
     defaultEnabled: false,
   },
   {
+    key: 'task_ids',
+    name: 'Task IDs',
+    description: 'Give every task a short ID like MKT-42. Set a prefix below to turn it on.',
+    defaultEnabled: false,
+  },
+  {
     key: 'client_guests',
     name: 'Client guests',
     description: 'Allow Lists in this Space to be shared with client guests.',

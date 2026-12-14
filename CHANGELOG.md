@@ -19,6 +19,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Time estimates (the "Time estimates" Drip, on by default): type `2h 30m`, `90m` or `1.5`. Parents
   show their subtasks' total next to their own. Shown in List, Board and the task panel, and
   sortable. Migration `0004_time_estimates`.
+- Task IDs (the "Task IDs" Drip, off until a Space sets a prefix): tasks get IDs like `MKT-42`,
+  shown in List, Board and the task panel (click to copy a link). `/w/:ws/t/MKT-42` opens a task;
+  old IDs keep working after a move or a prefix change. Migration `0005_task_ids`.
 - Unit tests for `packages/shared` and the web app's view logic (`pnpm test` runs them).
 
 ### Changed

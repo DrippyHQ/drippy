@@ -47,7 +47,54 @@ export function SpaceSettingsPage() {
       <h2>Drips</h2>
       <p className="muted">Turn features on or off for this Space. Off keeps the data; it just hides the feature.</p>
       <DripsEditor ws={ws} spaceId={spaceId} />
+
+      <h2>Task IDs</h2>
+      <p className="muted">
+        Give every task in this Space a short ID like <code>{space.taskPrefix ?? 'MKT'}-42</code>. Each Space needs its own prefix. A task that
+        moves to another Space gets an ID there, and its old ID keeps working.
+      </p>
+      <TaskIdsEditor key={`${space.taskPrefix}:${space.nextTaskNumber}`} ws={ws} spaceId={spaceId} prefix={space.taskPrefix} next={space.nextTaskNumber} />
     </div>
+  );
+}
+
+function TaskIdsEditor({ ws, spaceId, prefix, next }: { ws: string; spaceId: string; prefix: string | null; next: number }) {
+  const [draft, setDraft] = useState(prefix ?? '');
+  const [startAt, setStartAt] = useState(String(next));
+  const save = useWsMutation(ws, (body: { prefix: string; startAt?: number }) => put(`/w/${ws}/spaces/${spaceId}/task-ids`, body));
+  const startNum = Number(startAt);
+  const changedStart = startAt !== String(next) && Number.isInteger(startNum) && startNum >= 1;
+  const dirty = draft.trim().toUpperCase() !== (prefix ?? '') || changedStart;
+  return (
+    <form
+      className="row gap wrap card-box"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (prefix && draft.trim().toUpperCase() !== prefix && !confirm(`Rename every ${prefix}-… ID to ${draft.trim().toUpperCase()}-…? Old IDs keep working.`)) return;
+        save.mutate({ prefix: draft, ...(changedStart ? { startAt: startNum } : {}) }, { onError: (err) => alert(err.message) });
+      }}
+    >
+      <label className="tool">
+        Prefix
+        <input
+          required
+          className="mono"
+          placeholder="MKT"
+          maxLength={10}
+          pattern="[A-Za-z][A-Za-z0-9]{1,9}"
+          title="2 to 10 letters or digits, starting with a letter"
+          value={draft}
+          onChange={(e) => setDraft(e.target.value.toUpperCase())}
+        />
+      </label>
+      <label className="tool" title={prefix ? 'The number the next new task gets. It can only go up.' : 'The number the oldest task gets.'}>
+        {prefix ? 'Next number' : 'Start at'}
+        <input type="number" min={prefix ? next : 1} value={startAt} onChange={(e) => setStartAt(e.target.value)} style={{ width: 110 }} />
+      </label>
+      <button className="btn primary" disabled={!dirty || save.isPending}>
+        {prefix ? 'Save' : 'Turn on task IDs'}
+      </button>
+    </form>
   );
 }
 
@@ -271,7 +318,7 @@ function DripsEditor({ ws, spaceId }: { ws: string; spaceId: string }) {
             type="checkbox"
             className="switch"
             checked={drips.data?.[d.key] ?? d.defaultEnabled}
-            onChange={(e) => save.mutate({ key: d.key, enabled: e.target.checked })}
+            onChange={(e) => save.mutate({ key: d.key, enabled: e.target.checked }, { onError: (err) => alert(err.message) })}
           />
           <span>
             <b>{d.name}</b>

@@ -56,6 +56,7 @@ Fastify's `inject`, no network needed.
 | `test/tasks.test.ts` | Ordering, custom field validation, status inheritance and remapping, Drips, moving tasks, history |
 | `test/required.test.ts` | Required custom fields on create and on status change |
 | `test/estimates.test.ts` | Time estimates: limits, updates, subtasks, moves, history, guests, Drip |
+| `test/taskids.test.ts` | Task IDs: numbering, prefixes, the Drip, moves between Spaces, lookups and visibility |
 | `test/closed.test.ts` | The Closed status: defaults, status-set rules, remapping on edit, reset and move, views, guests, and migration `0002` |
 
 Unit tests need no database and run in milliseconds:

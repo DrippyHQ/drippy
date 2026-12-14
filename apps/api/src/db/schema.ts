@@ -181,9 +181,16 @@ export const spaces = pgTable(
     color: text('color').notNull().default('#1f8a70'),
     position: position('position').notNull(),
     archived: boolean('archived').notNull().default(false),
+    /** Task IDs: upper-case prefix (unique in the workspace) and the number the next task gets. */
+    taskPrefix: text('task_prefix'),
+    nextTaskNumber: integer('next_task_number').notNull().default(1),
     createdAt: createdAt(),
   },
-  (t) => [index('spaces_ws_pos_idx').on(t.workspaceId, t.position), wsUnique('spaces_ws_id_uq', t)],
+  (t) => [
+    index('spaces_ws_pos_idx').on(t.workspaceId, t.position),
+    wsUnique('spaces_ws_id_uq', t),
+    uniqueIndex('spaces_ws_prefix_uq').on(t.workspaceId, t.taskPrefix),
+  ],
 );
 
 export const folders = pgTable(
@@ -317,6 +324,8 @@ export const tasks = pgTable(
     dueDate: date('due_date'),
     /** Whole minutes. Parents show their subtasks' total next to their own. */
     timeEstimate: integer('time_estimate'),
+    /** The task's current ID, like MKT-42, when its Space uses task IDs. Old IDs live in task_keys. */
+    taskKey: text('task_key'),
     assigneeIds: uuid('assignee_ids').array().notNull().default(sql`'{}'::uuid[]`),
     customValues: jsonb('custom_values').$type<Record<string, unknown>>().notNull().default({}),
     position: position('position').notNull(),
@@ -349,6 +358,25 @@ export const taskLists = pgTable(
     index('task_lists_list_idx').on(t.workspaceId, t.listId),
     wsFk('task_lists_task_fk', [t.workspaceId, t.taskId], [tasks.workspaceId, tasks.id]).onDelete('cascade'),
     wsFk('task_lists_list_fk', [t.workspaceId, t.listId], [lists.workspaceId, lists.id]).onDelete('cascade'),
+  ],
+);
+
+/**
+ * Every task ID a task has had. A task that moves to another Space, or whose
+ * Space changes prefix, gets a new ID; the old ones keep pointing at it until
+ * another task takes them.
+ */
+export const taskKeys = pgTable(
+  'task_keys',
+  {
+    workspaceId: workspaceRef(),
+    key: text('key').notNull(),
+    taskId: uuid('task_id').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.workspaceId, t.key] }),
+    index('task_keys_task_idx').on(t.workspaceId, t.taskId),
+    wsFk('task_keys_task_fk', [t.workspaceId, t.taskId], [tasks.workspaceId, tasks.id]).onDelete('cascade'),
   ],
 );
 
@@ -400,6 +428,7 @@ export const TENANT_TABLES = {
   views,
   tasks,
   taskLists,
+  taskKeys,
   comments,
   activity,
 } as const;

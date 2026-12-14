@@ -13,6 +13,7 @@ import { ListPage } from './pages/ListPage.tsx';
 import { MembersPage } from './pages/MembersPage.tsx';
 import { RolesPage } from './pages/RolesPage.tsx';
 import { SpaceSettingsPage } from './pages/SpaceSettingsPage.tsx';
+import { TaskKeyPage } from './pages/TaskKeyPage.tsx';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -43,6 +44,7 @@ const router = createBrowserRouter([
     children: [
       { index: true, element: <WorkspaceHome /> },
       { path: 'l/:list', element: <ListPage /> },
+      { path: 't/:key', element: <TaskKeyPage /> },
       { path: 'settings/members', element: <MembersPage /> },
       { path: 'settings/roles', element: <RolesPage /> },
       { path: 'settings/spaces/:space', element: <SpaceSettingsPage /> },

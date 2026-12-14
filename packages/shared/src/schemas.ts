@@ -151,3 +151,21 @@ export const createInviteSchema = z.object({
 });
 export const updateMemberSchema = z.object({ roleId: id });
 export const putGuestSharesSchema = z.object({ shares: z.array(guestShareSchema).max(100) });
+
+/** A Space's task ID prefix: 2 to 10 letters or digits, starting with a letter. Stored upper case. */
+export const taskPrefixSchema = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(/^[A-Z][A-Z0-9]{1,9}$/, 'Use 2 to 10 letters or digits, starting with a letter');
+export const putTaskIdsSchema = z.object({
+  prefix: taskPrefixSchema,
+  /** The number the next task gets. Can only move forward once IDs are in use. */
+  startAt: z.number().int().min(1).max(1_000_000_000).optional(),
+});
+
+/** "mkt-42" → "MKT-42"; null if it is not a task ID. */
+export function normalizeTaskKey(text: string): string | null {
+  const m = /^([A-Za-z][A-Za-z0-9]{1,9})-(\d{1,10})$/.exec(text.trim());
+  return m ? `${m[1]!.toUpperCase()}-${Number(m[2])}` : null;
+}

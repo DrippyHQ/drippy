@@ -51,6 +51,8 @@ function attacks(w: string) {
     ['DELETE', `${w}/fields/${A.field.id}`],
     ['GET', `${w}/spaces/${A.space.id}/drips`],
     ['PUT', `${w}/spaces/${A.space.id}/drips`, { drips: [{ key: 'priority', enabled: false }] }],
+    ['PUT', `${w}/spaces/${A.space.id}/task-ids`, { prefix: 'PWN' }],
+    ['GET', `${w}/tasks/key/ALICE-1`],
     ['GET', `${w}/tasks/${A.task.id}`],
     ['POST', `${w}/tasks`, { listId: A.list.id, title: 'x' }],
     ['PATCH', `${w}/tasks/${A.task.id}`, { title: 'pwned' }],
@@ -88,6 +90,18 @@ describe('tenant isolation', () => {
       const res = await bob.req(method, url, body);
       expect([400, 404], `${method} ${url} -> ${res.body}`).toContain(res.statusCode);
     }
+  });
+
+  it("never finds another workspace's task by its task ID", async () => {
+    await alice.put(`${A.w}/spaces/${A.space.id}/task-ids`, { prefix: 'ALICE' });
+    expect((await alice.req('GET', `${A.w}/tasks/key/ALICE-1`)).statusCode).toBe(200);
+    expect((await bob.req('GET', `${B.w}/tasks/key/ALICE-1`)).statusCode).toBe(404);
+    expect((await bob.req('GET', `${A.w}/tasks/key/ALICE-1`)).statusCode).toBe(404);
+    // Bob can use the same prefix in his own workspace without touching Alice's.
+    await bob.put(`${B.w}/spaces/${B.space.id}/task-ids`, { prefix: 'ALICE' });
+    const mine = (await bob.get(`${B.w}/tasks/key/ALICE-1`)).task;
+    const hers = (await alice.get(`${A.w}/tasks/key/ALICE-1`)).task;
+    expect(mine.id).not.toBe(hers.id);
   });
 
   it("leaves Alice's data untouched", async () => {

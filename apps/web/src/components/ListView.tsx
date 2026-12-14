@@ -9,7 +9,7 @@ import type { Group } from '../lib/viewlogic.ts';
 import { useCreateTask, useUpdateTask } from '../lib/taskMutations.ts';
 import { useTaskRights } from '../lib/queries.ts';
 import { subtaskEstimateTotals } from '@drippy/shared';
-import { DueDate, Estimate, FieldValue, PeoplePicker, PriorityPicker, StatusPill } from './TaskBits.tsx';
+import { DueDate, Estimate, FieldValue, TaskKey, PeoplePicker, PriorityPicker, StatusPill } from './TaskBits.tsx';
 import { QuickAdd } from './QuickAdd.tsx';
 
 interface Props {
@@ -181,6 +181,7 @@ function Row({
       <span className="lv-name">
         <StatusPill status={status} statuses={meta.statuses} disabled={!canEdit} onChange={(statusId) => onChange({ statusId })} />
         {task.parentTaskId && <span className="sub-mark">↳</span>}
+        {meta.drips.task_ids && <TaskKey value={task.taskKey} />}
         <span className="ellipsis title">{task.title}</span>
         {task.linked && <span className="badge" title="Lives in another List">linked</span>}
         {subtaskCount > 0 && <span className="badge">⑂ {subtaskCount}</span>}
