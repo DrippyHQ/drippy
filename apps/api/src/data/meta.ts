@@ -65,6 +65,15 @@ export async function spaceDripSettings(ws: Scoped, spaceId: string) {
  * the closest match in their List's set: same name, then same category,
  * then the first status.
  */
+/** Where a task in status `old` lands in a set without it: the same name, then the same category, then the first. */
+export function matchStatus<T extends { name: string; category: string }>(old: { name: string; category: string } | undefined, valid: T[]): T {
+  return (
+    valid.find((s) => old && s.name.toLowerCase() === old.name.toLowerCase()) ??
+    valid.find((s) => old && s.category === old.category) ??
+    valid[0]!
+  );
+}
+
 export async function remapTaskStatuses(ws: Scoped, listIds: string[]) {
   if (!listIds.length) return;
   const listRows = await ws.select(lists, { where: inArray(lists.id, listIds) });
@@ -79,10 +88,7 @@ export async function remapTaskStatuses(ws: Scoped, listIds: string[]) {
     const old = new Map((await ws.select(statuses, { where: inArray(statuses.id, oldIds) })).map((s) => [s.id, s]));
     for (const oldId of oldIds) {
       const o = old.get(oldId);
-      const target =
-        valid.find((s) => o && s.name.toLowerCase() === o.name.toLowerCase()) ??
-        valid.find((s) => o && s.category === o.category) ??
-        valid[0]!;
+      const target = matchStatus(o, valid);
       await ws.update(tasks, and(eq(tasks.listId, list.id), eq(tasks.statusId, oldId))!, { statusId: target.id });
     }
   }

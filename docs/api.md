@@ -171,7 +171,7 @@ Rules:
   due date), skipping dates already past. The rule moves to the copy, so the finished task no longer
   repeats; its history gets a `recurred` entry and webhooks get `task.recurred`.
 - Moving a task to another List (`listId`) moves its subtasks at every depth too, remaps statuses that
-  do not exist in the new List, and drops tags the new Space does not have. A subtask moves on its
+  do not exist in the new List (same name, then same category, then the first status), and drops tags the new Space does not have. A subtask moves on its
   own only together with `parentTaskId: null`.
 
 ## Files

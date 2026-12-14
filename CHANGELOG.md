@@ -6,6 +6,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Fixed
+- Moving a task to another List keeps its status again: a status with the same name, then the same
+  category, so a Closed task stays Closed (it went to the List's first status). Single and bulk moves.
+- The Closed-status backfill in migration 0016 names the new status "Closed (hidden)" in a set that
+  already has a status called "Closed", so names stay distinct.
+- The "required field" error on a status change reads "… before changing the status".
 - Closed tasks no longer show in List, Board and Calendar views that are not grouped by status: the
   List page now uses the same view logic (`buildGroups`) the unit tests cover.
 - A monthly repeating task due on the 29th, 30th or 31st goes back to that day after a shorter month

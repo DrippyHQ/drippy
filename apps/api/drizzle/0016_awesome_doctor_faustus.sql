@@ -39,4 +39,10 @@ WITH scopes AS (
 	)
 )
 INSERT INTO "statuses" ("workspace_id", "scope_type", "scope_id", "name", "color", "category", "position")
-SELECT "workspace_id", "scope_type", "scope_id", 'Closed', '#5f6b7a', 'closed', "position" FROM missing;
+SELECT m."workspace_id", m."scope_type", m."scope_id",
+	-- A set that already has a (non-Closed) status called "Closed" gets "Closed (hidden)", so names stay distinct.
+	CASE WHEN EXISTS (
+		SELECT 1 FROM "statuses" st
+		WHERE st."workspace_id" = m."workspace_id" AND st."scope_type" = m."scope_type" AND st."scope_id" = m."scope_id" AND lower(st."name") = 'closed' AND NOT st."archived"
+	) THEN 'Closed (hidden)' ELSE 'Closed' END,
+	'#5f6b7a', 'closed', m."position" FROM missing m;
