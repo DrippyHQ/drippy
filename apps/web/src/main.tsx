@@ -13,15 +13,10 @@ import { InvitePage } from './pages/InvitePage.tsx';
 import { NewWorkspacePage } from './pages/NewWorkspacePage.tsx';
 import { WorkspaceLayout, WorkspaceHome } from './pages/WorkspaceLayout.tsx';
 import { ListPage } from './pages/ListPage.tsx';
-import { MembersPage } from './pages/MembersPage.tsx';
-import { RolesPage } from './pages/RolesPage.tsx';
-import { SpaceSettingsPage } from './pages/SpaceSettingsPage.tsx';
 import { SpaceOverviewPage } from './pages/SpaceOverviewPage.tsx';
 import { TaskKeyPage } from './pages/TaskKeyPage.tsx';
 import { InboxPage } from './pages/InboxPage.tsx';
-import { IntegrationsPage } from './pages/IntegrationsPage.tsx';
 import { SearchPage } from './pages/SearchPage.tsx';
-import { AssistantsPage } from './pages/AssistantsPage.tsx';
 import { AuthorizePage } from './pages/AuthorizePage.tsx';
 import { AccountPage, ForgotPasswordPage, ResetPasswordPage, VerifyEmailPage } from './pages/AccountPages.tsx';
 
@@ -62,11 +57,26 @@ const router = createBrowserRouter([
       { path: 'inbox', element: <InboxPage /> },
       { path: 't/:key', element: <TaskKeyPage /> },
       { path: 'search', element: <SearchPage /> },
-      { path: 'settings/members', element: <MembersPage /> },
-      { path: 'settings/roles', element: <RolesPage /> },
-      { path: 'settings/integrations', element: <IntegrationsPage /> },
-      { path: 'settings/assistants', element: <AssistantsPage /> },
-      { path: 'settings/spaces/:space', element: <SpaceSettingsPage /> },
+      {
+        path: 'settings/members',
+        lazy: async () => ({ Component: (await import('./pages/MembersPage.tsx')).MembersPage }),
+      },
+      {
+        path: 'settings/roles',
+        lazy: async () => ({ Component: (await import('./pages/RolesPage.tsx')).RolesPage }),
+      },
+      {
+        path: 'settings/integrations',
+        lazy: async () => ({ Component: (await import('./pages/IntegrationsPage.tsx')).IntegrationsPage }),
+      },
+      {
+        path: 'settings/assistants',
+        lazy: async () => ({ Component: (await import('./pages/AssistantsPage.tsx')).AssistantsPage }),
+      },
+      {
+        path: 'settings/spaces/:space',
+        lazy: async () => ({ Component: (await import('./pages/SpaceSettingsPage.tsx')).SpaceSettingsPage }),
+      },
       { path: 's/:space', element: <SpaceOverviewPage /> },
     ],
   },

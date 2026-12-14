@@ -222,6 +222,17 @@ describe('groupTasks', () => {
       ['none', 1],
     ]);
   });
+  it('preserves member and task order across shared assignments', () => {
+    const shared = task({ assigneeIds: ['u2', 'u1', 'u2'] });
+    const solo = task({ assigneeIds: ['u1'] });
+    const unknown = task({ assigneeIds: ['unknown'] });
+    const groups = groupTasks([shared, solo, unknown], 'assignee', meta(), members);
+    expect(groups.map((g) => [g.key, g.tasks])).toEqual([
+      ['u1', [shared, solo]],
+      ['u2', [shared]],
+      ['none', []],
+    ]);
+  });
   it('groups by priority with a "No priority" group that clears it on drop', () => {
     const groups = groupTasks([task({ priority: 'high' }), task()], 'priority', meta(), []);
     expect(groups.map((g) => g.key)).toEqual(['urgent', 'high', 'normal', 'low', 'none']);

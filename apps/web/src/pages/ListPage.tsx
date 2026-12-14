@@ -3,7 +3,7 @@ import { useParams, useSearchParams } from 'react-router';
 import type { ViewConfig } from '@drippy/shared';
 import { patch, post, del, type View } from '../lib/api.ts';
 import { useCan, useListMeta, useSession, useMembers, useTasks, useTree, useViews, useWsId, useWsMutation } from '../lib/queries.ts';
-import { ME, buildGroups, closedCount, groupOptions, sortOptions, visibleTasks } from '../lib/viewlogic.ts';
+import { ME, groupVisibleTasks, closedCount, groupOptions, sortOptions, visibleTasks } from '../lib/viewlogic.ts';
 import { ListView } from '../components/ListView.tsx';
 import { BoardView } from '../components/BoardView.tsx';
 import { CalendarView } from '../components/CalendarView.tsx';
@@ -55,13 +55,19 @@ export function ListPage() {
   });
   const removeView = useWsMutation(ws, (id: string) => del(`/w/${ws}/views/${id}`));
 
+  const showClosed = config?.showClosed ?? false;
+  const shown = useMemo(
+    () => (meta.data && tasks.data ? visibleTasks(tasks.data, { showClosed }, meta.data) : []),
+    [meta.data, tasks.data, showClosed],
+  );
   const groups = useMemo(() => {
     if (!meta.data || !tasks.data || !config || !view) return [];
-    return buildGroups(tasks.data, config, view.type, meta.data, members.data ?? [], meId);
-  }, [meta.data, tasks.data, config, view, members.data, meId]);
-  /** Tasks the view may show at all; subtasks under an open row come from here. */
-  const shown = useMemo(() => (meta.data && tasks.data && config ? visibleTasks(tasks.data, config, meta.data) : []), [meta.data, tasks.data, config]);
-  const hiddenClosed = meta.data && tasks.data ? closedCount(tasks.data, meta.data) : 0;
+    return groupVisibleTasks(shown, config, view.type, meta.data, members.data ?? [], meId);
+  }, [meta.data, tasks.data, shown, config, view, members.data, meId]);
+  const hiddenClosed = useMemo(
+    () => (meta.data && tasks.data ? closedCount(tasks.data, meta.data) : 0),
+    [meta.data, tasks.data],
+  );
   const hasClosedStatus = !!meta.data?.statuses.some((s) => s.category === 'closed');
 
   // A selection belongs to one List and view; drop what is no longer shown.

@@ -117,10 +117,22 @@ export function groupTasks(tasks: Task[], groupBy: string | null, meta: ListMeta
     return groups;
   }
   if (groupBy === 'assignee') {
-    const groups: Group[] = members
-      .filter((m) => tasks.some((t) => t.assigneeIds.includes(m.userId)))
-      .map((m) => ({ key: m.userId, label: m.name, patch: { assigneeIds: [m.userId] }, tasks: tasks.filter((t) => t.assigneeIds.includes(m.userId)) }));
-    groups.push({ key: 'none', label: 'Unassigned', patch: { assigneeIds: [] }, tasks: tasks.filter((t) => !t.assigneeIds.length) });
+    const byMember = new Map<string, Task[]>();
+    const unassigned: Task[] = [];
+    for (const task of tasks) {
+      if (!task.assigneeIds.length) unassigned.push(task);
+      for (const id of task.assigneeIds) {
+        const bucket = byMember.get(id);
+        if (!bucket) byMember.set(id, [task]);
+        else if (bucket.at(-1) !== task) bucket.push(task);
+      }
+    }
+    const groups: Group[] = [];
+    for (const { userId, name } of members) {
+      const assigned = byMember.get(userId);
+      if (assigned) groups.push({ key: userId, label: name, patch: { assigneeIds: [userId] }, tasks: assigned });
+    }
+    groups.push({ key: 'none', label: 'Unassigned', patch: { assigneeIds: [] }, tasks: unassigned });
     return groups;
   }
   if (groupBy.startsWith('cf:')) {
@@ -152,6 +164,7 @@ export function groupTasks(tasks: Task[], groupBy: string | null, meta: ListMeta
 export function visibleTasks(tasks: Task[], config: Pick<ViewConfig, 'showClosed'>, meta: ListMeta): Task[] {
   if (config.showClosed) return tasks;
   const closedIds = new Set(meta.statuses.filter((s) => s.category === 'closed').map((s) => s.id));
+  if (!closedIds.size) return tasks;
   const byId = new Map(tasks.map((t) => [t.id, t]));
   const closed = new Map<string, boolean>();
   const isClosed = (t: Task, seen = new Set<string>()): boolean => {
@@ -168,7 +181,10 @@ export function visibleTasks(tasks: Task[], config: Pick<ViewConfig, 'showClosed
 
 /** Everything between the raw tasks and what a List or Board view draws. */
 export function buildGroups(tasks: Task[], config: ViewConfig, viewType: 'list' | 'board' | 'calendar', meta: ListMeta, members: Member[], meId?: string): Group[] {
-  const visible = visibleTasks(tasks, config, meta);
+  return groupVisibleTasks(visibleTasks(tasks, config, meta), config, viewType, meta, members, meId);
+}
+
+export function groupVisibleTasks(visible: Task[], config: ViewConfig, viewType: 'list' | 'board' | 'calendar', meta: ListMeta, members: Member[], meId?: string): Group[] {
   const top = config.showSubtasks ? visible : visible.filter((t) => !t.parentTaskId);
   const sorted = sortTasks(applyFilters(top, config, meId), config, meta);
   const groupBy = viewType === 'board' ? (config.groupBy ?? 'status') : viewType === 'calendar' ? null : config.groupBy;

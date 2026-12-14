@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import QRCode from 'qrcode';
 import type { EmailPrefs } from '@drippy/shared';
 import { del, get, patch, post, type Member, type User } from '../lib/api.ts';
 import { Face } from '../components/TaskBits.tsx';
@@ -457,6 +456,7 @@ function TwoFactor({ enabled, left, hasPassword }: { enabled: boolean; left: num
 
   const start = useSubmit(async () => {
     const r = await post<{ secret: string; otpauthUri: string }>('/me/2fa/setup');
+    const { default: QRCode } = await import('qrcode');
     setSetup({ secret: r.secret, qr: await QRCode.toDataURL(r.otpauthUri, { margin: 1, width: 180 }) });
   });
   const enable = useSubmit(async () => {
