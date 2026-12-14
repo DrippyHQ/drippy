@@ -50,10 +50,13 @@ export const createFieldSchema = scopeSchema.extend({
   name: z.string().trim().min(1).max(60),
   type: z.enum(FIELD_TYPES),
   config: fieldConfigSchema.default({}),
+  /** A task needs a value for this field when it is created and whenever its status changes. */
+  required: z.boolean().default(false),
 });
 export const updateFieldSchema = z.object({
   name: z.string().trim().min(1).max(60).optional(),
   config: fieldConfigSchema.optional(),
+  required: z.boolean().optional(),
 });
 
 export const putDripsSchema = z.object({

@@ -3,6 +3,7 @@ import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import {
   createTaskSchema,
+  missingRequired,
   taskListLinkSchema,
   updateTaskSchema,
   validateFieldValue,
@@ -65,6 +66,13 @@ async function cleanCustomValues(
     else out[fieldId] = value;
   }
   return out;
+}
+
+/** Refuses the change when a required field (of the task's List) has no value. */
+function requireFilled(meta: Awaited<ReturnType<typeof listMeta>>, values: Record<string, unknown>, when: string) {
+  if (!meta.drips.custom_fields) return;
+  const missing = missingRequired(meta.fields, values);
+  if (missing.length) throw badRequest(`Fill in ${missing.map((f) => `"${f.name}"`).join(', ')} ${when}`);
 }
 
 async function checkAssignees(ws: Scoped, ids: string[] | undefined) {
@@ -155,6 +163,8 @@ export function taskRoutes(app: FastifyInstance) {
     const statusId = body.statusId ?? meta.statuses.find((s) => s.category !== 'closed')?.id;
     if (!statusId || !meta.statuses.some((s) => s.id === statusId)) throw badRequest('Status does not belong to this List');
     await checkAssignees(a.ws, body.assigneeIds);
+    const customValues = await cleanCustomValues(meta, body.customValues ?? {});
+    requireFilled(meta, customValues, 'to create a task here');
 
     const task = await a.ws.insert(tasks, {
       listId: body.listId,
@@ -165,7 +175,7 @@ export function taskRoutes(app: FastifyInstance) {
       priority: body.priority ?? null,
       dueDate: body.dueDate ?? null,
       assigneeIds: body.assigneeIds ?? [],
-      customValues: await cleanCustomValues(meta, body.customValues ?? {}),
+      customValues,
       position: await positionFor(a.ws, body.listId, body.afterId, body.beforeId, parentTaskId),
       createdBy: a.userId,
     });
@@ -213,6 +223,9 @@ export function taskRoutes(app: FastifyInstance) {
     if (body.customValues) {
       patch.customValues = await cleanCustomValues(meta, body.customValues, task.customValues);
       change.customValues = body.customValues;
+    }
+    if (patch.statusId && patch.statusId !== task.statusId && body.statusId) {
+      requireFilled(meta, patch.customValues ?? task.customValues, 'before changing the status');
     }
     if (moving) {
       patch.listId = listId;

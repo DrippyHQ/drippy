@@ -256,6 +256,8 @@ export const fieldDefs = pgTable(
     name: text('name').notNull(),
     type: text('type').notNull(),
     config: jsonb('config').$type<{ options?: { id: string; label: string; color?: string }[] }>().notNull().default({}),
+    /** Tasks need a value for it on create and on every status change. */
+    required: boolean('required').notNull().default(false),
     position: position('position').notNull(),
     createdAt: createdAt(),
   },

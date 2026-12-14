@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { validateFieldValue } from './fields.ts';
+import { isFilled, missingRequired, validateFieldValue } from './fields.ts';
 import { putStatusesSchema, viewConfigSchema, createViewSchema } from './schemas.ts';
 import { DRIPS, resolveDrips } from './drips.ts';
 
@@ -108,5 +108,31 @@ describe('Drips', () => {
     ]);
     expect(d.priority).toBe(false);
     expect('no_such_drip' in d).toBe(false);
+  });
+});
+
+describe('required fields', () => {
+  it('counts empty strings, empty lists and missing values as not filled', () => {
+    expect(isFilled('text', '')).toBe(false);
+    expect(isFilled('text', 'x')).toBe(true);
+    expect(isFilled('labels', [])).toBe(false);
+    expect(isFilled('person', ['u'])).toBe(true);
+    expect(isFilled('number', undefined)).toBe(false);
+    expect(isFilled('number', 0)).toBe(true);
+  });
+  it('needs a required checkbox to be ticked', () => {
+    expect(isFilled('checkbox', false)).toBe(false);
+    expect(isFilled('checkbox', true)).toBe(true);
+  });
+  it('lists the missing required fields in order, ignoring optional ones', () => {
+    const fields = [
+      { id: 'a', type: 'text', required: true },
+      { id: 'b', type: 'number', required: false },
+      { id: 'c', type: 'checkbox', required: true },
+      { id: 'd', type: 'dropdown', required: true },
+    ];
+    expect(missingRequired(fields, {}).map((f) => f.id)).toEqual(['a', 'c', 'd']);
+    expect(missingRequired(fields, { a: 'x', c: false, d: 'opt' }).map((f) => f.id)).toEqual(['c']);
+    expect(missingRequired(fields, { a: 'x', c: true, d: 'opt' })).toEqual([]);
   });
 });

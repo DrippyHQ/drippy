@@ -11,7 +11,7 @@ const meta = (over: Partial<ListMeta> = {}): ListMeta => ({
   space: { id: 'S', name: 'Space', color: '#000000', position: 'a0', archived: false } as ListMeta['space'],
   statuses: STATUSES,
   statusesInherited: true,
-  fields: [{ id: 'f-num', name: 'Budget', type: 'number', scopeType: 'space', scopeId: 'S', config: {} }],
+  fields: [{ id: 'f-num', name: 'Budget', type: 'number', scopeType: 'space', scopeId: 'S', config: {}, required: false }],
   drips: { priority: true, due_dates: true, subtasks: true, custom_fields: true },
   ...over,
 });
@@ -218,8 +218,8 @@ describe('groupTasks', () => {
   it('groups by a dropdown field, and falls back to one group for other field types', () => {
     const dd = meta({
       fields: [
-        { id: 'f-dd', name: 'Channel', type: 'dropdown', scopeType: 'space', scopeId: 'S', config: { options: [{ id: 'ig', label: 'Instagram' }] } },
-        { id: 'f-num', name: 'Budget', type: 'number', scopeType: 'space', scopeId: 'S', config: {} },
+        { id: 'f-dd', name: 'Channel', type: 'dropdown', scopeType: 'space', scopeId: 'S', config: { options: [{ id: 'ig', label: 'Instagram' }] }, required: false },
+        { id: 'f-num', name: 'Budget', type: 'number', scopeType: 'space', scopeId: 'S', config: {}, required: false },
       ],
     });
     const groups = groupTasks([task({ customValues: { 'f-dd': 'ig' } }), task()], 'cf:f-dd', dd, []);

@@ -9,7 +9,7 @@ import type { Group } from '../lib/viewlogic.ts';
 import { useCreateTask, useUpdateTask } from '../lib/taskMutations.ts';
 import { useTaskRights } from '../lib/queries.ts';
 import { DueDate, FieldValue, PeoplePicker, PriorityPicker, StatusPill } from './TaskBits.tsx';
-import { InlineInput } from './InlineInput.tsx';
+import { QuickAdd } from './QuickAdd.tsx';
 
 interface Props {
   ws: string;
@@ -41,8 +41,9 @@ export function ListView(props: Props) {
         {meta.drips.due_dates && <span>Due</span>}
         {meta.drips.priority && <span>Priority</span>}
         {fields.map((f) => (
-          <span key={f.id} className="ellipsis" title={f.name}>
+          <span key={f.id} className="ellipsis" title={f.required ? `${f.name} (required)` : f.name}>
             {f.name}
+            {f.required && <span className="required-mark"> *</span>}
           </span>
         ))}
       </div>
@@ -111,13 +112,12 @@ function GroupBlock({ group, ws, listId, meta, members, allTasks, manualOrder, g
           {rights.create &&
             (adding ? (
               <div className="lv-add">
-                <InlineInput
-                  keepOpen
-                  placeholder="Task name, then Enter"
-                  onDone={(title) => {
-                    if (title === null) return setAdding(false);
-                    create.mutate({ title, ...(group.patch ?? {}) });
-                  }}
+                <QuickAdd
+                  meta={meta}
+                  members={members}
+                  preset={group.patch}
+                  onCreate={(body) => create.mutate(body)}
+                  onClose={() => setAdding(false)}
                 />
               </div>
             ) : (

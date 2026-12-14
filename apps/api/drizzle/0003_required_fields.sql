@@ -1,0 +1,1 @@
+ALTER TABLE "field_defs" ADD COLUMN "required" boolean DEFAULT false NOT NULL;

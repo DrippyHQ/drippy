@@ -54,6 +54,7 @@ Fastify's `inject`, no network needed.
 | `test/isolation.test.ts` | Every route against another workspace's ids; database-level foreign keys; guard rails on the code |
 | `test/permissions.test.ts` | Roles as data, owner safety, invites, client guest visibility and edit rights |
 | `test/tasks.test.ts` | Ordering, custom field validation, status inheritance and remapping, Drips, moving tasks, history |
+| `test/required.test.ts` | Required custom fields on create and on status change |
 | `test/closed.test.ts` | The Closed status: defaults, status-set rules, remapping on edit, reset and move, views, guests, and migration `0002` |
 
 Unit tests need no database and run in milliseconds:

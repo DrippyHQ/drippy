@@ -182,9 +182,11 @@ function FieldsEditor({ ws, spaceId }: { ws: string; spaceId: string }) {
       name,
       type,
       config: needsOptions(type) ? { options: parseOptions(options) } : {},
+      required,
     }),
   );
-  const update = useWsMutation(ws, ({ id, config }: { id: string; config: FieldDef['config'] }) => patch(`/w/${ws}/fields/${id}`, { config }));
+  const [required, setRequired] = useState(false);
+  const update = useWsMutation(ws, ({ id, ...body }: { id: string; config?: FieldDef['config']; required?: boolean }) => patch(`/w/${ws}/fields/${id}`, body));
   const remove = useWsMutation(ws, (id: string) => del(`/w/${ws}/fields/${id}`));
 
   return (
@@ -203,6 +205,10 @@ function FieldsEditor({ ws, spaceId }: { ws: string; spaceId: string }) {
             />
           )}
           <span className="grow" />
+          <label className="tool small" title="Tasks need a value when they are created and whenever their status changes">
+            <input type="checkbox" checked={f.required} onChange={(e) => update.mutate({ id: f.id, required: e.target.checked })} />
+            Required
+          </label>
           <button className="btn small ghost danger" onClick={() => confirm(`Delete the field "${f.name}"?`) && remove.mutate(f.id)}>
             Delete
           </button>
@@ -212,7 +218,7 @@ function FieldsEditor({ ws, spaceId }: { ws: string; spaceId: string }) {
         className="row gap wrap"
         onSubmit={(e) => {
           e.preventDefault();
-          create.mutate(undefined, { onSuccess: () => (setName(''), setOptions('')), onError: (err) => alert(err.message) });
+          create.mutate(undefined, { onSuccess: () => (setName(''), setOptions(''), setRequired(false)), onError: (err) => alert(err.message) });
         }}
       >
         <input required placeholder="Field name, e.g. Channel" value={name} onChange={(e) => setName(e.target.value)} />
@@ -224,6 +230,10 @@ function FieldsEditor({ ws, spaceId }: { ws: string; spaceId: string }) {
           ))}
         </select>
         {needsOptions(type) && <input required placeholder="Options: Instagram, LinkedIn, TikTok" value={options} onChange={(e) => setOptions(e.target.value)} />}
+        <label className="tool small">
+          <input type="checkbox" checked={required} onChange={(e) => setRequired(e.target.checked)} />
+          Required
+        </label>
         <button className="btn primary">Add field</button>
       </form>
     </div>

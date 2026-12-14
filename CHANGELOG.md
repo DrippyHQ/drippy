@@ -14,6 +14,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A `closed` status category. Every status set has exactly one Closed status (migration
   `0002_closed_status` adds it to existing sets). Closed tasks, and their subtasks, are hidden from
   List and Board views unless the view's new "Closed" option is on.
+- Required custom fields: a task needs a value for them when it is created and whenever its
+  status changes. Quick-add asks for them. Migration `0003_required_fields`.
 - Unit tests for `packages/shared` and the web app's view logic (`pnpm test` runs them).
 
 ### Changed

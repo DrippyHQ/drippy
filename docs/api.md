@@ -69,8 +69,8 @@ contract for every body below.
 | PUT | `/w/:ws/statuses` | `{ scopeType, scopeId, statuses: [{ id?, name, color, category }] }` | `settings.manage`. Replaces the ordered set; include `id` to keep a status, omit it to add one. Exactly one status must be `closed`, and not the first |
 | DELETE | `/w/:ws/lists/:id/statuses` | — | `settings.manage`. The List goes back to its Space's statuses |
 | GET | `/w/:ws/fields?scopeType=&scopeId=` | — | Members only |
-| POST | `/w/:ws/fields` | `{ scopeType, scopeId, name, type, config? }` | `settings.manage` |
-| PATCH | `/w/:ws/fields/:id` | `{ name?, config? }` | `settings.manage` |
+| POST | `/w/:ws/fields` | `{ scopeType, scopeId, name, type, config?, required? }` | `settings.manage` |
+| PATCH | `/w/:ws/fields/:id` | `{ name?, config?, required? }` | `settings.manage` |
 | DELETE | `/w/:ws/fields/:id` | — | `settings.manage` |
 | GET | `/w/:ws/spaces/:id/drips` | — | Members only. `{ drips: { priority: true, … } }` |
 | PUT | `/w/:ws/spaces/:id/drips` | `{ drips: [{ key, enabled }] }` | `settings.manage`. Only the keys sent change |
@@ -98,6 +98,8 @@ Rules:
 - `assigneeIds` must be members of the workspace.
 - `customValues` is merged into the task's values; `null` removes one. Each value is validated
   against its field (see [Data model](data-model.md#custom-field-types)).
+- Creating a task, or changing its status, is refused (`400`, naming the fields) while a
+  [required field](data-model.md#required-fields) has no value.
 - A subtask must be in its parent's List, and subtasks cannot have subtasks.
 - Moving a task to another List (`listId`) moves its subtasks too, and remaps statuses that do not
   exist in the new List: same name, then same category (a closed task stays closed).

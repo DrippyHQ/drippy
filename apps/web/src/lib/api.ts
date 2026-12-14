@@ -91,6 +91,7 @@ export interface FieldDef {
   scopeType: 'space' | 'list';
   scopeId: string;
   config: { options?: { id: string; label: string; color?: string }[] };
+  required: boolean;
 }
 export interface ListMeta {
   list: List;

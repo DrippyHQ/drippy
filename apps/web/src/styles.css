@@ -1069,3 +1069,25 @@ code {
     padding: 16px;
   }
 }
+
+/* ---------------------------------------------------------------- required fields */
+.required-mark {
+  color: #d64545;
+  font-weight: 600;
+}
+.quick-add {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 8px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  margin: 4px 0;
+}
+.quick-add-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}

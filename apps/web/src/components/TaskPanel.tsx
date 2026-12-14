@@ -4,8 +4,9 @@ import { del, patch, post, type ListMeta } from '../lib/api.ts';
 import { keys, useListMeta, useMembers, useSession, useTask, useTaskRights, useTree } from '../lib/queries.ts';
 import { useCreateTask, useDeleteTask, useUpdateTask, type TaskPatch } from '../lib/taskMutations.ts';
 import { DueDate, FieldValue, PeoplePicker, PriorityPicker, StatusPill, hue } from './TaskBits.tsx';
-import { InlineInput } from './InlineInput.tsx';
+import { QuickAdd } from './QuickAdd.tsx';
 import { initials } from '../lib/viewlogic.ts';
+import { isFilled } from '@drippy/shared';
 
 export function TaskPanel({
   ws,
@@ -121,7 +122,7 @@ export function TaskPanel({
         )}
         {m.drips.custom_fields &&
           m.fields.map((f) => (
-            <FieldRow key={f.id} name={f.name}>
+            <FieldRow key={f.id} name={f.name} required={f.required && !isFilled(f.type, task.customValues[f.id])}>
               <FieldValue field={f} value={task.customValues[f.id]} members={members} disabled={!canEdit} onChange={(v) => change({ customValues: { [f.id]: v } })} />
             </FieldRow>
           ))}
@@ -176,13 +177,12 @@ export function TaskPanel({
           ))}
           {rights.create &&
             (addingSub ? (
-              <InlineInput
-                keepOpen
+              <QuickAdd
+                meta={m}
+                members={members}
                 placeholder="Subtask name, then Enter"
-                onDone={(title) => {
-                  if (title === null) return setAddingSub(false);
-                  createSub.mutate({ title, parentTaskId: task.id }, { onSettled: refresh });
-                }}
+                onCreate={(body) => createSub.mutate({ ...body, parentTaskId: task.id }, { onSettled: refresh })}
+                onClose={() => setAddingSub(false)}
               />
             ) : (
               <button className="btn small ghost" onClick={() => setAddingSub(true)}>
@@ -254,11 +254,12 @@ function describe(action: string, change: Record<string, unknown>) {
   return action.replace(/_/g, ' ');
 }
 
-function FieldRow({ name, children }: { name: string; children: React.ReactNode }) {
+function FieldRow({ name, required, children }: { name: string; required?: boolean; children: React.ReactNode }) {
   return (
     <>
-      <dt className="ellipsis" title={name}>
+      <dt className="ellipsis" title={required ? `${name}: required before the status can change` : name}>
         {name}
+        {required && <span className="required-mark"> *</span>}
       </dt>
       <dd>{children}</dd>
     </>

@@ -41,7 +41,7 @@ Folder deletes everything inside it.
 | Table | Attached to | Purpose |
 | --- | --- | --- |
 | `statuses` | Space or List (`scope_type`, `scope_id`) | Ordered workflow states, each with a colour and a category: `todo`, `active`, `done` or `closed` |
-| `field_defs` | Space or List | Custom fields: `type` and `config` (options for dropdown and labels) |
+| `field_defs` | Space or List | Custom fields: `type`, `config` (options for dropdown and labels) and `required` |
 | `drips` | Space | Feature toggles: one row per (Space, key) that differs from the default |
 | `views` | List | Saved views: `type` (`list` or `board`) and `config` (filters, sort, group-by, show subtasks, show closed) |
 
@@ -86,6 +86,15 @@ Indexes cover workspace + List + position, task parents, assignees (GIN) and cus
 Values are validated against the field on every write (`validateFieldValue` in
 `packages/shared/src/fields.ts`). Sending `null` removes a value. Deleting a field keeps its
 values on tasks but stops showing them.
+
+### Required fields
+
+A field with `required = true` must have a value when a task is created, and whenever a request
+changes a task's status (the value may come in the same request). Empty text, an empty list and an
+unticked checkbox do not count as a value (`isFilled` in `fields.ts`). Other edits, including
+clearing the value, are allowed; tasks created before the field became required are only stopped
+when their status changes. A move that does not name a status is not a status change. Nothing is
+enforced while the Space's Custom fields Drip is off.
 
 ## Migrations
 

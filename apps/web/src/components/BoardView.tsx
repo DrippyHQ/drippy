@@ -18,7 +18,7 @@ import { PRIORITY_META, formatDue, isOverdue, type Group } from '../lib/viewlogi
 import { useCreateTask, useUpdateTask } from '../lib/taskMutations.ts';
 import { useTaskRights } from '../lib/queries.ts';
 import { Avatars } from './TaskBits.tsx';
-import { InlineInput } from './InlineInput.tsx';
+import { QuickAdd } from './QuickAdd.tsx';
 import { safeKey } from './ListView.tsx';
 
 export function BoardView({
@@ -113,14 +113,13 @@ function Column({
         </SortableContext>
         {canCreate &&
           (adding ? (
-            <InlineInput
-              keepOpen
+            <QuickAdd
+              meta={meta}
+              members={members}
+              preset={group.patch}
               className="inline-input card-input"
-              placeholder="Task name, then Enter"
-              onDone={(title) => {
-                if (title === null) return setAdding(false);
-                create.mutate({ title, ...(group.patch ?? {}) });
-              }}
+              onCreate={(body) => create.mutate(body)}
+              onClose={() => setAdding(false)}
             />
           ) : (
             <button className="column-add" onClick={() => setAdding(true)}>
