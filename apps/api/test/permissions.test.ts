@@ -52,7 +52,17 @@ describe('roles and permissions', () => {
     await join(owner, A.w, planner, 'member');
     await ws.update(membersTable, eq(membersTable.userId, planner.userId), { roleId: custom.id });
     expect((await planner.req('POST', `${A.w}/spaces`, { name: 'Planner space' })).statusCode).toBe(200);
-    expect((await planner.req('POST', `${A.w}/tasks`, { listId: A.list.id, title: 'x' })).statusCode).toBe(403);
+    const createTask = () => planner.req('POST', `${A.w}/tasks`, { listId: A.list.id, title: 'x' });
+    expect((await createTask()).statusCode).toBe(403);
+
+    await ws.update(rolesTable, eq(rolesTable.id, custom.id), { permissions: ['comments.create', 'tasks.create'] });
+    expect((await createTask()).statusCode).toBe(200);
+    const createList = await planner.req('POST', `${A.w}/lists`, { name: 'Another', spaceId: A.space.id });
+    expect(createList.statusCode).toBe(403);
+
+    // Revocation applies on the next request in the same session.
+    await ws.update(rolesTable, eq(rolesTable.id, custom.id), { permissions: ['comments.create'] });
+    expect((await createTask()).statusCode).toBe(403);
   });
 
   it('keeps the owner role safe', async () => {
