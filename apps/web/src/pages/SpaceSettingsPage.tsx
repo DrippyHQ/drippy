@@ -307,24 +307,38 @@ function mergeOptions(existing: { id: string; label: string; color?: string }[],
 function DripsEditor({ ws, spaceId }: { ws: string; spaceId: string }) {
   const drips = useQuery({
     queryKey: ['ws', ws, 'drips', spaceId],
-    queryFn: () => get<{ drips: Record<string, boolean> }>(`/w/${ws}/spaces/${spaceId}/drips`).then((r) => r.drips),
+    queryFn: () => get<{ drips: Record<string, boolean>; settings: { dependencies: { reschedule: boolean } } }>(`/w/${ws}/spaces/${spaceId}/drips`),
   });
-  const save = useWsMutation(ws, (body: { key: string; enabled: boolean }) => put(`/w/${ws}/spaces/${spaceId}/drips`, { drips: [body] }));
+  const save = useWsMutation(ws, (body: { key: string; enabled: boolean; config?: Record<string, unknown> }) =>
+    put(`/w/${ws}/spaces/${spaceId}/drips`, { drips: [body] }),
+  );
   return (
     <div className="drips">
       {DRIPS.map((d) => (
-        <label key={d.key} className="drip">
-          <input
-            type="checkbox"
-            className="switch"
-            checked={drips.data?.[d.key] ?? d.defaultEnabled}
-            onChange={(e) => save.mutate({ key: d.key, enabled: e.target.checked }, { onError: (err) => alert(err.message) })}
-          />
-          <span>
-            <b>{d.name}</b>
-            <span className="muted small">{d.description}</span>
-          </span>
-        </label>
+        <div key={d.key}>
+          <label className="drip">
+            <input
+              type="checkbox"
+              className="switch"
+              checked={drips.data?.drips[d.key] ?? d.defaultEnabled}
+              onChange={(e) => save.mutate({ key: d.key, enabled: e.target.checked }, { onError: (err) => alert(err.message) })}
+            />
+            <span>
+              <b>{d.name}</b>
+              <span className="muted small">{d.description}</span>
+            </span>
+          </label>
+          {d.key === 'dependencies' && drips.data?.drips.dependencies && (
+            <label className="drip-setting small">
+              <input
+                type="checkbox"
+                checked={drips.data.settings.dependencies.reschedule}
+                onChange={(e) => save.mutate({ key: 'dependencies', enabled: true, config: { reschedule: e.target.checked } }, { onError: (err) => alert(err.message) })}
+              />
+              Reschedule waiting tasks: when a blocking task's due date moves, move theirs by the same number of days
+            </label>
+          )}
+        </div>
       ))}
     </div>
   );

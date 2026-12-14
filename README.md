@@ -79,10 +79,11 @@ See [docs/admin-commands.md](docs/admin-commands.md).
 
 Workspace › Space › Folder › List › Task with subtasks · tasks in several Lists ·
 statuses and 8 custom field types · List and Board views with filters, sort and grouping ·
-comments and history · roles and permissions as data · client guests with view or edit access ·
+time estimates and time tracking · comments, mentions, notifications and history · roles and
+permissions as data · client guests with view or edit access ·
 live updates.
 
-Next: attachments (S3-compatible storage), notifications inbox, @mentions, webhooks, REST API tokens,
+Next: attachments (S3-compatible storage), webhooks, REST API tokens,
 CSV import and export, Google sign-in.
 
 ## License

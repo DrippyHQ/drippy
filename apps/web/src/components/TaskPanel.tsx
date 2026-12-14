@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { del, patch, post, type ListMeta } from '../lib/api.ts';
-import { keys, useListMeta, useMembers, useSession, useTask, useTaskRights, useTree } from '../lib/queries.ts';
+import { keys, useCan, useListMeta, useMembers, useSession, useTask, useTaskRights, useTree } from '../lib/queries.ts';
 import { useCreateTask, useDeleteTask, useUpdateTask, type TaskPatch } from '../lib/taskMutations.ts';
 import { DueDate, Estimate, FieldValue, TaskKey, PeoplePicker, PriorityPicker, StatusPill, hue } from './TaskBits.tsx';
 import { QuickAdd } from './QuickAdd.tsx';
+import { Dependencies } from './Dependencies.tsx';
 import { initials } from '../lib/viewlogic.ts';
 import { isFilled, subtaskEstimateTotals } from '@drippy/shared';
+import { MentionComposer } from './MentionComposer.tsx';
+import { TimeTrackingPanel } from './TimeTrackingPanel.tsx';
 
 export function TaskPanel({
   ws,
@@ -28,11 +31,13 @@ export function TaskPanel({
   const session = useSession();
   const tree = useTree(ws);
   const rights = useTaskRights(homeListId);
+  const canManageMembers = useCan()('members.manage');
   const update = useUpdateTask(ws, homeListId);
   const remove = useDeleteTask(ws, homeListId);
   const createSub = useCreateTask(ws, homeListId);
   const [addingSub, setAddingSub] = useState(false);
   const [comment, setComment] = useState('');
+  const [mentionIds, setMentionIds] = useState<string[]>([]);
   const [showHistory, setShowHistory] = useState(false);
 
   useEffect(() => {
@@ -59,7 +64,7 @@ export function TaskPanel({
     );
   if (!data || !meta.data) return <Drawer onClose={onClose}>Loading…</Drawer>;
 
-  const { task, subtasks, comments, activity, alsoInListIds } = data;
+  const { task, links, subtasks, comments, activity, alsoInListIds } = data;
   const m = meta.data;
   const canEdit = rights.edit;
   const nameOf = (userId: string | null) => members.find((x) => x.userId === userId)?.name ?? 'Someone';
@@ -68,8 +73,13 @@ export function TaskPanel({
 
   async function sendComment() {
     if (!comment.trim()) return;
-    await post(`/w/${ws}/tasks/${taskId}/comments`, { body: comment });
+    const validMentionIds = mentionIds.filter((id) => {
+      const member = members.find((x) => x.userId === id);
+      return member && comment.toLocaleLowerCase().includes(`@${member.name}`.toLocaleLowerCase());
+    });
+    await post(`/w/${ws}/tasks/${taskId}/comments`, { body: comment, mentionIds: validMentionIds });
     setComment('');
+    setMentionIds([]);
     refresh();
   }
 
@@ -175,6 +185,10 @@ export function TaskPanel({
 
       <DescriptionEditor key={task.id + task.updatedAt} value={task.description} disabled={!canEdit} onSave={(description) => change({ description })} />
 
+      {m.drips.dependencies && <Dependencies ws={ws} taskId={task.id} links={links} canEdit={canEdit} onChanged={refresh} />}
+
+      <TimeTrackingPanel ws={ws} taskId={task.id} canEdit={canEdit} canManageMembers={canManageMembers} enabled={m.drips.time_tracking === true} />
+
       {m.drips.subtasks && !task.parentTaskId && (
         <section className="panel-section">
           <h3>Subtasks {subtasks.length > 0 && <span className="muted small">{subtasks.filter((s) => ['done', 'closed'].includes(m.statuses.find((x) => x.id === s.statusId)?.category ?? '')).length}/{subtasks.length}</span>}</h3>
@@ -232,12 +246,7 @@ export function TaskPanel({
         ))}
         {rights.comment && (
           <div className="composer">
-            <textarea
-              placeholder="Write a comment… (⌘/Ctrl + Enter to send)"
-              value={comment}
-              onChange={(e) => setComment(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && (e.metaKey || e.ctrlKey) && sendComment()}
-            />
+            <MentionComposer value={comment} mentionIds={mentionIds} members={members} onChange={setComment} onMentionIdsChange={setMentionIds} onSubmit={sendComment} />
             <button className="btn small primary" disabled={!comment.trim()} onClick={sendComment}>
               Comment
             </button>

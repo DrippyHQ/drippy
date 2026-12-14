@@ -14,6 +14,7 @@ import { MembersPage } from './pages/MembersPage.tsx';
 import { RolesPage } from './pages/RolesPage.tsx';
 import { SpaceSettingsPage } from './pages/SpaceSettingsPage.tsx';
 import { TaskKeyPage } from './pages/TaskKeyPage.tsx';
+import { NotificationsPage } from './pages/NotificationsPage.tsx';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -43,6 +44,7 @@ const router = createBrowserRouter([
     element: <WorkspaceLayout />,
     children: [
       { index: true, element: <WorkspaceHome /> },
+      { path: 'inbox', element: <NotificationsPage /> },
       { path: 'l/:list', element: <ListPage /> },
       { path: 't/:key', element: <TaskKeyPage /> },
       { path: 'settings/members', element: <MembersPage /> },

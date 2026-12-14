@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { isFilled, missingRequired, validateFieldValue } from './fields.ts';
-import { putStatusesSchema, viewConfigSchema, createViewSchema, taskPrefixSchema, normalizeTaskKey } from './schemas.ts';
-import { DRIPS, resolveDrips } from './drips.ts';
+import { putStatusesSchema, viewConfigSchema, createViewSchema, taskPrefixSchema, normalizeTaskKey, createTaskLinkSchema, taskSearchSchema } from './schemas.ts';
+import { DRIPS, resolveDripSettings, resolveDrips } from './drips.ts';
 import { MAX_ESTIMATE_MINUTES, formatDuration, parseDuration, subtaskEstimateTotals } from './duration.ts';
 
 const S = '0190a0b0-0000-7000-8000-000000000001';
@@ -222,5 +222,34 @@ describe('task ID formats', () => {
   });
   it('has a Task IDs Drip that is off by default', () => {
     expect(resolveDrips([]).task_ids).toBe(false);
+  });
+});
+
+describe('Drip settings', () => {
+  it('fills defaults when nothing is stored, or what is stored is broken', () => {
+    expect(resolveDripSettings([]).dependencies).toEqual({ reschedule: false });
+    expect(resolveDripSettings([{ key: 'dependencies', config: { reschedule: 'yes' } }]).dependencies).toEqual({ reschedule: false });
+    expect(resolveDripSettings([{ key: 'dependencies', config: null }]).dependencies).toEqual({ reschedule: false });
+  });
+  it('reads stored settings', () => {
+    expect(resolveDripSettings([{ key: 'dependencies', config: { reschedule: true } }]).dependencies.reschedule).toBe(true);
+  });
+  it('has a Dependencies Drip that is on by default', () => {
+    expect(resolveDrips([]).dependencies).toBe(true);
+  });
+});
+
+describe('task link requests', () => {
+  const T = '0190a0b0-0000-7000-8000-000000000002';
+  it('accepts the three kinds and refuses others', () => {
+    for (const kind of ['blocked_by', 'blocking', 'related']) expect(createTaskLinkSchema.safeParse({ taskId: T, kind }).success, kind).toBe(true);
+    expect(createTaskLinkSchema.safeParse({ taskId: T, kind: 'blocks' }).success).toBe(false);
+    expect(createTaskLinkSchema.safeParse({ taskId: 'nope', kind: 'related' }).success).toBe(false);
+  });
+  it('needs a search query and caps the limit', () => {
+    expect(taskSearchSchema.safeParse({ q: '  ' }).success).toBe(false);
+    expect(taskSearchSchema.parse({ q: 'x' }).limit).toBe(20);
+    expect(taskSearchSchema.parse({ q: 'x', limit: '5' }).limit).toBe(5);
+    expect(taskSearchSchema.safeParse({ q: 'x', limit: 500 }).success).toBe(false);
   });
 });

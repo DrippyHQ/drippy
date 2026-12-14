@@ -17,12 +17,14 @@ let alice: Client;
 let bob: Client;
 let A: Awaited<ReturnType<typeof seedWorkspace>>;
 let B: Awaited<ReturnType<typeof seedWorkspace>>;
+let aliceLinkId: string;
 
 beforeAll(async () => {
   alice = await signup('Alice');
   bob = await signup('Bob');
   A = await seedWorkspace(alice, 'Alice agency');
   B = await seedWorkspace(bob, 'Bob agency');
+  aliceLinkId = (await alice.post(`${A.w}/tasks/${A.task.id}/links`, { taskId: A.hiddenTask.id, kind: 'related' })).link.id;
 });
 
 /** Every route, filled in with Alice's ids. `w` is the workspace prefix to use. */
@@ -53,6 +55,9 @@ function attacks(w: string) {
     ['PUT', `${w}/spaces/${A.space.id}/drips`, { drips: [{ key: 'priority', enabled: false }] }],
     ['PUT', `${w}/spaces/${A.space.id}/task-ids`, { prefix: 'PWN' }],
     ['GET', `${w}/tasks/key/ALICE-1`],
+    ['GET', `${w}/tasks/${A.task.id}/links`],
+    ['POST', `${w}/tasks/${A.task.id}/links`, { taskId: A.hiddenTask.id, kind: 'blocking' }],
+    ['DELETE', `${w}/task-links/${aliceLinkId}`],
     ['GET', `${w}/tasks/${A.task.id}`],
     ['POST', `${w}/tasks`, { listId: A.list.id, title: 'x' }],
     ['PATCH', `${w}/tasks/${A.task.id}`, { title: 'pwned' }],
@@ -90,6 +95,19 @@ describe('tenant isolation', () => {
       const res = await bob.req(method, url, body);
       expect([400, 404], `${method} ${url} -> ${res.body}`).toContain(res.statusCode);
     }
+  });
+
+  it("never links to, or finds by search, another workspace's tasks", async () => {
+    // Bob's own task, pointed at Alice's: her task is not found from his workspace.
+    const res = await bob.req('POST', `${B.w}/tasks/${B.task.id}/links`, { taskId: A.task.id, kind: 'blocked_by' });
+    expect(res.statusCode).toBe(404);
+    // Both seeds have a task with this title; Bob only ever gets his own.
+    const { tasks } = await bob.get(`${B.w}/tasks/search?q=${encodeURIComponent('Write launch post')}`);
+    expect(tasks.length).toBeGreaterThan(0);
+    expect(tasks.map((t: any) => t.id)).not.toContain(A.task.id);
+    expect((await bob.req('GET', `${A.w}/tasks/search?q=Write`)).statusCode).toBe(404);
+    // Alice's link is still there.
+    expect((await alice.get(`${A.w}/tasks/${A.task.id}/links`)).links.map((l: any) => l.id)).toEqual([aliceLinkId]);
   });
 
   it("never finds another workspace's task by its task ID", async () => {

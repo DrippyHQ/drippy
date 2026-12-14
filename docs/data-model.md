@@ -43,7 +43,7 @@ Folder deletes everything inside it. Spaces also hold `task_prefix` and `next_ta
 | --- | --- | --- |
 | `statuses` | Space or List (`scope_type`, `scope_id`) | Ordered workflow states, each with a colour and a category: `todo`, `active`, `done` or `closed` |
 | `field_defs` | Space or List | Custom fields: `type`, `config` (options for dropdown and labels) and `required` |
-| `drips` | Space | Feature toggles: one row per (Space, key) that differs from the default |
+| `drips` | Space | Feature toggles: one row per (Space, key) that differs from the default, including time tracking |
 | `views` | List | Saved views: `type` (`list` or `board`) and `config` (filters, sort, group-by, show subtasks, show closed) |
 
 **Inheritance: the nearest scope wins.** A List with its own (non-archived) statuses uses them;
@@ -67,10 +67,32 @@ and a Board view grouped by status.
 | `tasks` | Title, description, `status_id`, `priority` (`urgent`, `high`, `normal`, `low` or null), `due_date`, `time_estimate` (whole minutes), `task_key` (current task ID, like `MKT-42`), `assignee_ids` (uuid array), `custom_values` (JSONB keyed by field id), `position` |
 | `task_lists` | Shows a task in extra Lists without copying it (needs the "Tasks in several Lists" Drip). The task's home List stays `tasks.list_id` |
 | `task_keys` | Every task ID a task has had: (workspace, key) → task. Old IDs keep resolving |
+| `task_links` | Links between tasks: `blocks` (from blocks to) or `relates` (stored once, smaller id first). See [Dependencies](#dependencies) |
 | `comments` | Plain-text comments. Only the author can edit; the author or anyone with `members.manage` can delete |
+| `notifications` | Per-user inbox entries created when a member is mentioned in a comment; cascade with the task or comment |
+| `time_entries` | Manual work logs and timers, with user, duration, description and start/end timestamps. A partial unique index allows one active timer per workspace user |
 | `activity` | Append-only log of every change: actor, object, action, change. Shown as task history |
 
 Indexes cover workspace + List + position, task parents, assignees (GIN) and custom values (GIN).
+
+## Dependencies
+
+`task_links` with `kind = 'blocks'` means `from_task_id` blocks `to_task_id`: the second task waits on
+the first. Links can join tasks in any List or Space of the workspace, and are deleted with either
+task. Loops are refused (`409`), directly or through other tasks.
+
+With the Space's Dependencies Drip on (the Drip of the waiting task's Space):
+
+- **Hard block.** A request that moves a task to a `done` or `closed` status is refused (`409`) while
+  any task blocking it is open (not `done` or `closed`). The message names the open tasks the caller
+  can see, and counts the rest as tasks they can't see. Other status changes and edits are allowed.
+- **Rescheduling** (Drip setting `reschedule`, off by default). When a task's due date moves from one
+  date to another by N days, every unfinished task waiting on it, directly or through others, that
+  has a due date moves by N days too, with a `rescheduled` history entry. Clearing or first setting
+  a due date moves nothing.
+
+Drip settings are stored in `drips.config` and checked against `DRIP_SETTINGS` in
+`packages/shared/src/drips.ts`.
 
 ## Task IDs
 

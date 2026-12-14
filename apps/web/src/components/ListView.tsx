@@ -184,6 +184,11 @@ function Row({
         {meta.drips.task_ids && <TaskKey value={task.taskKey} />}
         <span className="ellipsis title">{task.title}</span>
         {task.linked && <span className="badge" title="Lives in another List">linked</span>}
+        {meta.drips.dependencies && !!task.blockedBy && (
+          <span className="badge blocked" title={`Waiting on ${task.blockedBy} open task${task.blockedBy === 1 ? '' : 's'}`}>
+            Blocked
+          </span>
+        )}
         {subtaskCount > 0 && <span className="badge">⑂ {subtaskCount}</span>}
         {!!task.commentCount && <span className="badge">✎ {task.commentCount}</span>}
       </span>

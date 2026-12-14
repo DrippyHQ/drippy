@@ -1,11 +1,12 @@
 import type { FastifyInstance } from 'fastify';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import { createCommentSchema, updateCommentSchema } from '@drippy/shared';
 import { access, parse } from '../server.ts';
-import { comments } from '../db/schema.ts';
+import { comments, members, notifications, users } from '../db/schema.ts';
 import { forbidden, notFound } from '../lib/errors.ts';
 import { record } from '../data/activity.ts';
+import { publish } from '../lib/realtime.ts';
 import { loadTask } from './tasks.ts';
 
 const idParam = z.object({ id: z.uuid() });
@@ -16,9 +17,23 @@ export function commentRoutes(app: FastifyInstance) {
     a.require('comments.create');
     const { id } = parse(idParam, req.params);
     const task = await loadTask(a, id);
-    const { body } = parse(createCommentSchema, req.body);
+    const { body, mentionIds } = parse(createCommentSchema, req.body);
+    const uniqueMentionIds = [...new Set(mentionIds)].filter((id) => id !== a.userId);
+    if (uniqueMentionIds.length) {
+      const mentioned = await a.ws.raw
+        .select({ userId: members.userId, name: users.name })
+        .from(members)
+        .innerJoin(users, eq(users.id, members.userId))
+        .where(and(a.ws.inWs(members), inArray(members.userId, uniqueMentionIds)));
+      if (mentioned.length !== uniqueMentionIds.length) throw forbidden('Mentions must be workspace members');
+      if (mentioned.some((m) => !body.toLocaleLowerCase().includes(`@${m.name}`.toLocaleLowerCase())))
+        throw forbidden('Each mentioned member must appear in the comment');
+    }
     const comment = await a.ws.insert(comments, { taskId: task.id, authorId: a.userId, body });
+    await a.ws.insertMany(notifications, uniqueMentionIds.map((recipientId) => ({ recipientId, actorId: a.userId, taskId: task.id, commentId: comment.id, readAt: null })));
     await record(a, { objectType: 'task', objectId: task.id, action: 'commented', change: { commentId: comment.id } }, 'comment');
+    if (uniqueMentionIds.length)
+      await publish({ workspaceId: a.workspaceId, topic: 'notification', ids: [], actorId: a.userId });
     return { comment };
   });
 

@@ -362,6 +362,31 @@ export const taskLists = pgTable(
 );
 
 /**
+ * Links between tasks. `blocks`: from_task blocks to_task (to_task waits on
+ * it, and cannot be finished while it is open). `relates`: no direction;
+ * stored once with the smaller id in from_task_id.
+ */
+export const taskLinks = pgTable(
+  'task_links',
+  {
+    id: pk(),
+    workspaceId: workspaceRef(),
+    fromTaskId: uuid('from_task_id').notNull(),
+    toTaskId: uuid('to_task_id').notNull(),
+    kind: text('kind', { enum: ['blocks', 'relates'] }).notNull(),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    wsUnique('task_links_ws_id_uq', t),
+    uniqueIndex('task_links_pair_uq').on(t.workspaceId, t.fromTaskId, t.toTaskId, t.kind),
+    index('task_links_to_idx').on(t.workspaceId, t.toTaskId),
+    wsFk('task_links_from_fk', [t.workspaceId, t.fromTaskId], [tasks.workspaceId, tasks.id]).onDelete('cascade'),
+    wsFk('task_links_to_fk', [t.workspaceId, t.toTaskId], [tasks.workspaceId, tasks.id]).onDelete('cascade'),
+  ],
+);
+
+/**
  * Every task ID a task has had. A task that moves to another Space, or whose
  * Space changes prefix, gets a new ID; the old ones keep pointing at it until
  * another task takes them.
@@ -393,7 +418,50 @@ export const comments = pgTable(
   },
   (t) => [
     index('comments_task_idx').on(t.workspaceId, t.taskId),
+    wsUnique('comments_ws_id_uq', t),
     wsFk('comments_task_fk', [t.workspaceId, t.taskId], [tasks.workspaceId, tasks.id]).onDelete('cascade'),
+  ],
+);
+
+/** A durable, per-user inbox item created when someone is mentioned in a comment. */
+export const notifications = pgTable(
+  'notifications',
+  {
+    id: pk(),
+    workspaceId: workspaceRef(),
+    recipientId: uuid('recipient_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    actorId: uuid('actor_id').references(() => users.id, { onDelete: 'set null' }),
+    taskId: uuid('task_id').notNull(),
+    commentId: uuid('comment_id').notNull(),
+    readAt: timestamp('read_at', { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('notifications_recipient_idx').on(t.workspaceId, t.recipientId, t.createdAt),
+    uniqueIndex('notifications_comment_recipient_uq').on(t.workspaceId, t.commentId, t.recipientId),
+    wsFk('notifications_task_fk', [t.workspaceId, t.taskId], [tasks.workspaceId, tasks.id]).onDelete('cascade'),
+    wsFk('notifications_comment_fk', [t.workspaceId, t.commentId], [comments.workspaceId, comments.id]).onDelete('cascade'),
+  ],
+);
+
+/** Logged work on a task; a non-null start with no end marks a running timer. */
+export const timeEntries = pgTable(
+  'time_entries',
+  {
+    id: pk(),
+    workspaceId: workspaceRef(),
+    taskId: uuid('task_id').notNull(),
+    userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    description: text('description').notNull().default(''),
+    durationSeconds: integer('duration_seconds').notNull().default(0),
+    startedAt: timestamp('started_at', { withTimezone: true }),
+    endedAt: timestamp('ended_at', { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('time_entries_task_idx').on(t.workspaceId, t.taskId, t.createdAt),
+    uniqueIndex('time_entries_active_user_uq').on(t.workspaceId, t.userId).where(sql`${t.startedAt} is not null and ${t.endedAt} is null`),
+    wsFk('time_entries_task_fk', [t.workspaceId, t.taskId], [tasks.workspaceId, tasks.id]).onDelete('cascade'),
   ],
 );
 
@@ -429,6 +497,9 @@ export const TENANT_TABLES = {
   tasks,
   taskLists,
   taskKeys,
+  taskLinks,
   comments,
+  notifications,
+  timeEntries,
   activity,
 } as const;

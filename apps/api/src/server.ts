@@ -15,10 +15,13 @@ import { workspaceRoutes } from './routes/workspaces.ts';
 import { structureRoutes } from './routes/structure.ts';
 import { settingsRoutes } from './routes/settings.ts';
 import { taskRoutes } from './routes/tasks.ts';
+import { linkRoutes } from './routes/links.ts';
 import { commentRoutes } from './routes/comments.ts';
 import { viewRoutes } from './routes/views.ts';
 import { memberRoutes } from './routes/members.ts';
 import { liveRoutes } from './routes/live.ts';
+import { notificationRoutes } from './routes/notifications.ts';
+import { timeRoutes } from './routes/time.ts';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -89,10 +92,13 @@ export async function buildServer(opts: { logger?: boolean } = {}) {
       structureRoutes(api);
       settingsRoutes(api);
       taskRoutes(api);
+      linkRoutes(api);
       commentRoutes(api);
       viewRoutes(api);
       memberRoutes(api);
       liveRoutes(api);
+      notificationRoutes(api);
+      timeRoutes(api);
     },
     { prefix: '/api' },
   );

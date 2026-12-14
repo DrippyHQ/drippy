@@ -125,6 +125,22 @@ export interface Task {
   updatedAt: string;
   linked?: boolean;
   commentCount?: number;
+  /** How many open tasks this one waits on (from the List's task list). */
+  blockedBy?: number;
+}
+/** A link between tasks, from one task's point of view. `task` is null when you can't see the other task. */
+export interface TaskLink {
+  id: string;
+  kind: 'blocked_by' | 'blocking' | 'related';
+  task: { id: string; title: string; taskKey: string | null; listId: string; statusId: string; finished: boolean } | null;
+}
+export interface TaskSearchHit {
+  id: string;
+  title: string;
+  taskKey: string | null;
+  listId: string;
+  statusId: string;
+  parentTaskId: string | null;
 }
 export interface Comment {
   id: string;
@@ -140,6 +156,25 @@ export interface Activity {
   action: string;
   change: Record<string, unknown>;
   createdAt: string;
+}
+export interface Notification {
+  id: string;
+  readAt: string | null;
+  createdAt: string;
+  task: { id: string; title: string; listId: string };
+  comment: { body: string };
+  actor: { id: string; name: string } | null;
+}
+export interface TimeEntry {
+  id: string;
+  taskId: string;
+  userId: string;
+  description: string;
+  durationSeconds: number;
+  startedAt: string | null;
+  endedAt: string | null;
+  createdAt: string;
+  user?: { id: string; name: string };
 }
 export interface View {
   id: string;

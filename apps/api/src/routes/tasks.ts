@@ -14,12 +14,13 @@ import {
 import { access, parse } from '../server.ts';
 import { activity, comments, lists, members, statuses, taskLists, tasks } from '../db/schema.ts';
 import { between, atEnd } from '../lib/position.ts';
-import { badRequest, forbidden, notFound } from '../lib/errors.ts';
+import { badRequest, conflict, forbidden, notFound } from '../lib/errors.ts';
 import { listMeta, remapTaskStatuses } from '../data/meta.ts';
 import { record } from '../data/activity.ts';
 import type { Access } from '../data/access.ts';
 import type { Scoped } from '../data/scoped.ts';
 import { giveKeys, rekeyAfterMove, taskIdForKey } from '../data/taskkeys.ts';
+import { daysBetween, describeLinks, finishedById, openBlockers, shiftDate, visibleTaskIds, waitingOn } from '../data/links.ts';
 
 const idParam = z.object({ id: z.uuid() });
 type TaskRow = typeof tasks.$inferSelect;
@@ -28,7 +29,7 @@ type TaskRow = typeof tasks.$inferSelect;
  * Members need the permission; guests need an editable share on the List
  * (their role decides nothing else about tasks).
  */
-function requireTaskWrite(a: Access, listId: string, perm: Permission) {
+export function requireTaskWrite(a: Access, listId: string, perm: Permission) {
   if (a.isGuest) {
     if (perm === 'tasks.delete') throw forbidden();
     a.requireList(listId, 'edit');
@@ -77,6 +78,44 @@ function requireFilled(meta: Awaited<ReturnType<typeof listMeta>>, values: Recor
   if (missing.length) throw badRequest(`Fill in ${missing.map((f) => `"${f.name}"`).join(', ')} ${when}`);
 }
 
+/**
+ * A task can't be finished (moved to a done or closed status) while a task
+ * blocking it is still open. Tasks the caller can't see are not named.
+ */
+async function requireUnblocked(a: Access, meta: Awaited<ReturnType<typeof listMeta>>, taskId: string, statusId: string) {
+  if (!meta.drips.dependencies) return;
+  const category = meta.statuses.find((s) => s.id === statusId)?.category;
+  if (category !== 'done' && category !== 'closed') return;
+  const open = (await openBlockers(a.ws, [taskId])).get(taskId) ?? [];
+  if (!open.length) return;
+  const visible = await visibleTaskIds(a, open);
+  const named = open.filter((b) => visible.has(b.id)).map((b) => (b.taskKey ? `${b.taskKey} "${b.title}"` : `"${b.title}"`));
+  const hidden = open.length - named.length;
+  if (hidden) named.push(hidden === 1 ? "1 task you can't see" : `${hidden} tasks you can't see`);
+  throw conflict(`Blocked by ${open.length === 1 ? 'an open task' : `${open.length} open tasks`}: ${named.join(', ')}. Finish ${open.length === 1 ? 'it' : 'them'} first.`);
+}
+
+/**
+ * Moves the due dates of every unfinished task waiting on `taskId` (directly
+ * or through others) by `days`. Tasks without a due date are left alone.
+ */
+async function rescheduleWaiting(a: Access, taskId: string, days: number): Promise<string[]> {
+  if (!days) return [];
+  const ids = [...(await waitingOn(a.ws, taskId))];
+  if (!ids.length) return [];
+  const rows = await a.ws.select(tasks, { where: inArray(tasks.id, ids) });
+  const finished = await finishedById(a.ws, rows);
+  const moved: string[] = [];
+  for (const t of rows) {
+    if (!t.dueDate || finished.get(t.id)) continue;
+    const dueDate = shiftDate(t.dueDate, days);
+    await a.ws.update(tasks, eq(tasks.id, t.id), { dueDate, updatedAt: new Date() });
+    await record(a, { objectType: 'task', objectId: t.id, action: 'rescheduled', change: { dueDate, days, because: taskId } }, 'task');
+    moved.push(t.id);
+  }
+  return moved;
+}
+
 async function checkAssignees(ws: Scoped, ids: string[] | undefined) {
   if (!ids?.length) return;
   const found = await ws.select(members, { where: inArray(members.userId, ids) });
@@ -117,10 +156,13 @@ export function taskRoutes(app: FastifyInstance) {
       : [];
     const commentCount = new Map<string, number>();
     for (const c of counts) commentCount.set(c.taskId, (commentCount.get(c.taskId) ?? 0) + 1);
+    // How many open tasks each one waits on, for the "Blocked" badge.
+    const blockers = await openBlockers(a.ws, [...home, ...linked].map((t) => t.id));
+    const blockedBy = (id: string) => blockers.get(id)?.length ?? 0;
     return {
       tasks: [
-        ...home.map((t) => ({ ...t, linked: false, commentCount: commentCount.get(t.id) ?? 0 })),
-        ...linked.map((t) => ({ ...t, position: linkPos.get(t.id) ?? t.position, linked: true, commentCount: 0 })),
+        ...home.map((t) => ({ ...t, linked: false, commentCount: commentCount.get(t.id) ?? 0, blockedBy: blockedBy(t.id) })),
+        ...linked.map((t) => ({ ...t, position: linkPos.get(t.id) ?? t.position, linked: true, commentCount: 0, blockedBy: blockedBy(t.id) })),
       ],
     };
   });
@@ -140,7 +182,7 @@ export function taskRoutes(app: FastifyInstance) {
     const a = await access(req);
     const { id } = parse(idParam, req.params);
     const task = await loadTask(a, id);
-    const [subtasks, commentRows, history, links] = await Promise.all([
+    const [subtasks, commentRows, history, links, taskLinkViews] = await Promise.all([
       a.ws.select(tasks, { where: eq(tasks.parentTaskId, id), orderBy: [tasks.position] }),
       a.ws.select(comments, { where: eq(comments.taskId, id), orderBy: [comments.createdAt] }),
       a.ws.select(activity, {
@@ -149,9 +191,11 @@ export function taskRoutes(app: FastifyInstance) {
         limit: 50,
       }),
       a.ws.select(taskLists, { where: eq(taskLists.taskId, id) }),
+      describeLinks(a, id),
     ]);
     return {
       task,
+      links: taskLinkViews,
       subtasks,
       comments: commentRows,
       activity: history,
@@ -241,6 +285,7 @@ export function taskRoutes(app: FastifyInstance) {
     }
     if (patch.statusId && patch.statusId !== task.statusId && body.statusId) {
       requireFilled(meta, patch.customValues ?? task.customValues, 'before changing the status');
+      await requireUnblocked(a, meta, id, patch.statusId);
     }
     if (moving) {
       patch.listId = listId;
@@ -274,7 +319,11 @@ export function taskRoutes(app: FastifyInstance) {
     } else {
       await record(a, { objectType: 'task', objectId: id, action: 'moved' }, 'task');
     }
-    return { task: updated };
+    const rescheduled =
+      body.dueDate && task.dueDate && body.dueDate !== task.dueDate && meta.drips.dependencies && meta.dripSettings.dependencies.reschedule
+        ? await rescheduleWaiting(a, id, daysBetween(task.dueDate, body.dueDate))
+        : [];
+    return { task: updated, rescheduled };
   });
 
   app.delete('/w/:ws/tasks/:id', async (req) => {

@@ -1,12 +1,12 @@
 import type { FastifyInstance } from 'fastify';
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
-import { createFieldSchema, putDripsSchema, putStatusesSchema, putTaskIdsSchema, scopeSchema, updateFieldSchema } from '@drippy/shared';
+import { DRIP_SETTINGS, createFieldSchema, putDripsSchema, putStatusesSchema, putTaskIdsSchema, scopeSchema, updateFieldSchema } from '@drippy/shared';
 import { access, parse } from '../server.ts';
 import { drips, fieldDefs, spaces, statuses } from '../db/schema.ts';
 import { atEnd, between } from '../lib/position.ts';
 import { badRequest, conflict, notFound } from '../lib/errors.ts';
-import { listMeta, listsInScope, remapTaskStatuses, requireScope, spaceDrips } from '../data/meta.ts';
+import { listMeta, listsInScope, remapTaskStatuses, requireScope, spaceDripSettings, spaceDrips } from '../data/meta.ts';
 import { record } from '../data/activity.ts';
 import { assignMissingKeys, renameKeys } from '../data/taskkeys.ts';
 
@@ -143,7 +143,7 @@ export function settingsRoutes(app: FastifyInstance) {
     if (a.isGuest) throw notFound();
     const { id } = parse(idParam, req.params);
     await requireScope(a.ws, 'space', id);
-    return { drips: await spaceDrips(a.ws, id) };
+    return { drips: await spaceDrips(a.ws, id), settings: await spaceDripSettings(a.ws, id) };
   });
 
   app.put('/w/:ws/spaces/:id/drips', async (req) => {
@@ -155,16 +155,26 @@ export function settingsRoutes(app: FastifyInstance) {
     const body = parse(putDripsSchema, req.body);
     if (body.drips.some((d) => d.key === 'task_ids' && d.enabled) && !space.taskPrefix)
       throw badRequest('Set a task ID prefix for this Space first');
+    // Settings are checked against the Drip's own shape.
+    const configs = new Map<string, unknown>();
+    for (const d of body.drips) {
+      if (d.config === undefined) continue;
+      const schema = DRIP_SETTINGS[d.key as keyof typeof DRIP_SETTINGS];
+      if (!schema) throw badRequest(`The ${d.key} Drip has no settings`);
+      const parsed = schema.strict().safeParse(d.config);
+      if (!parsed.success) throw badRequest(`Invalid settings for the ${d.key} Drip`);
+      configs.set(d.key, parsed.data);
+    }
     await a.ws.tx(async (ws) => {
       for (const d of body.drips) {
         const [old] = await ws.delete(drips, and(eq(drips.spaceId, id), eq(drips.key, d.key))!);
         // Switching a Drip keeps its settings.
-        await ws.insert(drips, { spaceId: id, key: d.key, enabled: d.enabled, config: old?.config ?? {} });
+        await ws.insert(drips, { spaceId: id, key: d.key, enabled: d.enabled, config: configs.get(d.key) ?? old?.config ?? {} });
       }
       if (body.drips.some((d) => d.key === 'task_ids' && d.enabled)) await assignMissingKeys(ws, id);
     });
     await record(a, { objectType: 'space', objectId: id, action: 'drips_changed', change: { drips: body.drips } }, 'settings');
-    return { drips: await spaceDrips(a.ws, id) };
+    return { drips: await spaceDrips(a.ws, id), settings: await spaceDripSettings(a.ws, id) };
   });
 
   // ------------------------------------------------------------ task IDs

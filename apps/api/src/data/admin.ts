@@ -150,8 +150,12 @@ async function referencedUserIds(client: { query: typeof pool.query }, workspace
      union select invited_by from invites where workspace_id = $1 and invited_by is not null
      union select created_by from views where workspace_id = $1 and created_by is not null
      union select created_by from tasks where workspace_id = $1 and created_by is not null
+     union select created_by from task_links where workspace_id = $1 and created_by is not null
      union select unnest(assignee_ids) from tasks where workspace_id = $1
      union select author_id from comments where workspace_id = $1 and author_id is not null
+     union select recipient_id from notifications where workspace_id = $1
+     union select actor_id from notifications where workspace_id = $1 and actor_id is not null
+     union select user_id from time_entries where workspace_id = $1
      union select actor_id from activity where workspace_id = $1 and actor_id is not null`,
     [workspaceId],
   );

@@ -15,6 +15,8 @@ import {
   type WorkspaceSummary,
   type Comment,
   type Activity,
+  type Notification,
+  type TaskLink,
 } from './api.ts';
 
 export const keys = {
@@ -27,6 +29,7 @@ export const keys = {
   tasks: (ws: string, list: string) => ['ws', ws, 'tasks', list] as const,
   task: (ws: string, id: string) => ['ws', ws, 'task', id] as const,
   views: (ws: string, list: string) => ['ws', ws, 'views', list] as const,
+  notifications: (ws: string) => ['ws', ws, 'notifications'] as const,
 };
 
 export function useWsId() {
@@ -70,11 +73,14 @@ export const useTask = (ws: string, id: string) =>
   useQuery({
     queryKey: keys.task(ws, id),
     queryFn: () =>
-      get<{ task: Task; subtasks: Task[]; comments: Comment[]; activity: Activity[]; alsoInListIds: string[] }>(`/w/${ws}/tasks/${id}`),
+      get<{ task: Task; links: TaskLink[]; subtasks: Task[]; comments: Comment[]; activity: Activity[]; alsoInListIds: string[] }>(`/w/${ws}/tasks/${id}`),
   });
 
 export const useViews = (ws: string, list: string) =>
   useQuery({ queryKey: keys.views(ws, list), queryFn: () => get<{ views: View[] }>(`/w/${ws}/lists/${list}/views`).then((r) => r.views) });
+
+export const useNotifications = (ws: string) =>
+  useQuery({ queryKey: keys.notifications(ws), queryFn: () => get<{ notifications: Notification[]; unreadCount: number }>(`/w/${ws}/notifications`) });
 
 /** A mutation that refreshes the whole workspace's data when it settles. */
 export function useWsMutation<TVars, TData = unknown>(ws: string, fn: (v: TVars) => Promise<TData>) {
@@ -104,6 +110,9 @@ export function useLiveUpdates(ws: string) {
           case 'comment':
             qc.invalidateQueries({ queryKey: [...prefix, 'tasks'] });
             qc.invalidateQueries({ queryKey: [...prefix, 'task'] });
+            break;
+          case 'notification':
+            qc.invalidateQueries({ queryKey: keys.notifications(ws) });
             break;
           case 'views':
             qc.invalidateQueries({ queryKey: [...prefix, 'views'] });

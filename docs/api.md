@@ -72,19 +72,19 @@ contract for every body below.
 | POST | `/w/:ws/fields` | `{ scopeType, scopeId, name, type, config?, required? }` | `settings.manage` |
 | PATCH | `/w/:ws/fields/:id` | `{ name?, config?, required? }` | `settings.manage` |
 | DELETE | `/w/:ws/fields/:id` | — | `settings.manage` |
-| GET | `/w/:ws/spaces/:id/drips` | — | Members only. `{ drips: { priority: true, … } }` |
-| PUT | `/w/:ws/spaces/:id/drips` | `{ drips: [{ key, enabled }] }` | `settings.manage`. Only the keys sent change; a Drip's settings survive switching it. Turning on `task_ids` needs a prefix first (`400`) |
+| GET | `/w/:ws/spaces/:id/drips` | — | Members only. `{ drips: { priority: true, … }, settings: { dependencies: { reschedule } } }` |
+| PUT | `/w/:ws/spaces/:id/drips` | `{ drips: [{ key, enabled, config? }] }` | `settings.manage`. Only the keys sent change; a Drip's settings survive switching it unless `config` is sent. `config` is only for Drips with settings (`dependencies`: `{ reschedule }`), else `400`. Turning on `task_ids` needs a prefix first (`400`) |
 | PUT | `/w/:ws/spaces/:id/task-ids` | `{ prefix, startAt? }` | `settings.manage`. Sets the Space's [task ID](data-model.md#task-ids) prefix and turns task IDs on. `409` if another Space uses the prefix. `startAt` is the next number; once IDs are in use it can only go up |
 
-Drip keys: `priority`, `due_dates`, `subtasks`, `time_estimates`, `custom_fields`, `multi_list`, `task_ids`, `client_guests`
+Drip keys: `priority`, `due_dates`, `subtasks`, `dependencies`, `time_estimates`, `time_tracking`, `custom_fields`, `multi_list`, `task_ids`, `client_guests`
 (see [`packages/shared/src/drips.ts`](../packages/shared/src/drips.ts)). The API enforces
-`subtasks`, `multi_list` and `task_ids`; the others switch the UI.
+`subtasks`, `dependencies`, `multi_list`, `task_ids` and `time_tracking`; the others switch the UI.
 
 ## Tasks
 
 | Method | Path | Body | Permission |
 | --- | --- | --- | --- |
-| GET | `/w/:ws/lists/:id/tasks` | — | Can see the List. All tasks and subtasks whose home is this List, plus tasks linked into it (`linked: true`), each with `commentCount` |
+| GET | `/w/:ws/lists/:id/tasks` | — | Can see the List. All tasks and subtasks whose home is this List, plus tasks linked into it (`linked: true`), each with `commentCount` and `blockedBy` (how many open tasks it waits on) |
 | GET | `/w/:ws/tasks/key/:key` | — | Finds a task by a current or old task ID (`mkt-42` works). `404` unless the caller can see the task. `{ task }` |
 | GET | `/w/:ws/tasks/:id` | — | Can see the task's home List or a List it is linked to. `{ task, subtasks, comments, activity, alsoInListIds }` |
 | POST | `/w/:ws/tasks` | `{ listId, title, parentTaskId?, description?, statusId?, priority?, dueDate?, timeEstimate?, assigneeIds?, customValues?, afterId?, beforeId? }` | `tasks.create`, or a guest with edit access to the List |
@@ -102,19 +102,54 @@ Rules:
 - `assigneeIds` must be members of the workspace.
 - `customValues` is merged into the task's values; `null` removes one. Each value is validated
   against its field (see [Data model](data-model.md#custom-field-types)).
+- Moving a task to a `done` or `closed` status is refused (`409`) while a task blocking it is open
+  (see [Dependencies](data-model.md#dependencies)). A due date change answers with `rescheduled`:
+  the ids of waiting tasks whose due dates moved with it.
 - Creating a task, or changing its status, is refused (`400`, naming the fields) while a
   [required field](data-model.md#required-fields) has no value.
 - A subtask must be in its parent's List, and subtasks cannot have subtasks.
 - Moving a task to another List (`listId`) moves its subtasks too, and remaps statuses that do not
   exist in the new List: same name, then same category (a closed task stays closed).
 
+## Dependencies
+
+| Method | Path | Body | Permission |
+| --- | --- | --- | --- |
+| GET | `/w/:ws/tasks/:id/links` | — | Can see the task. `{ links: [{ id, kind, task }] }`, where `kind` is `blocked_by`, `blocking` or `related` from this task's side, and `task` is `null` if the caller can't see the other task |
+| POST | `/w/:ws/tasks/:id/links` | `{ taskId, kind }` | Edit access to this task, and can see the other one. Sending an existing link returns it. `409` for a loop; `400` if the Dependencies Drip is off |
+| DELETE | `/w/:ws/task-links/:id` | — | Edit access to either task |
+| GET | `/w/:ws/tasks/search?q=&limit=` | — | Tasks the caller can see whose title or task ID contains `q` (a full task ID, current or old, comes first). `limit` 1 to 50, default 20 |
+
+See [Dependencies](data-model.md#dependencies) for the hard block and rescheduling.
+
+## Time tracking
+
+| Method | Path | Body | Permission |
+| --- | --- | --- | --- |
+| GET | `/w/:ws/tasks/:id/time` | — | Can see the task. Returns up to 200 entries and total logged seconds |
+| POST | `/w/:ws/tasks/:id/time-entries` | `{ durationSeconds, description? }` | `tasks.edit` or guest edit access; the Space's Time tracking Drip must be on |
+| POST | `/w/:ws/tasks/:id/timer/start` | `{ description? }` | Same as manual time; a member can run one timer per workspace |
+| POST | `/w/:ws/tasks/:id/timer/stop` | — | Stops the caller's running timer for this task. Stopping remains available if tracking is later disabled |
+| DELETE | `/w/:ws/time-entries/:id` | — | The entry's author, or `members.manage`, with task edit access |
+
+Manual durations are sent in seconds. Timer entries use `startedAt` and `endedAt`; a partial unique index
+prevents a user from running two timers in the same workspace.
+
 ## Comments
 
 | Method | Path | Body | Permission |
 | --- | --- | --- | --- |
-| POST | `/w/:ws/tasks/:id/comments` | `{ body }` | `comments.create` and can see the task |
+| POST | `/w/:ws/tasks/:id/comments` | `{ body, mentionIds?: [userId, ...] }` | `comments.create` and can see the task. Mentioned people must be workspace members and their `@name` must appear in the body; each gets an inbox notification |
 | PATCH | `/w/:ws/comments/:id` | `{ body }` | The author only |
 | DELETE | `/w/:ws/comments/:id` | — | The author, or `members.manage` |
+
+## Notifications
+
+| Method | Path | Body | Notes |
+| --- | --- | --- | --- |
+| GET | `/w/:ws/notifications` | — | The caller's latest 100 mention notifications and unread count; hidden tasks are omitted |
+| PATCH | `/w/:ws/notifications/:id/read` | `{}` | Marks one of the caller's notifications read |
+| POST | `/w/:ws/notifications/read-all` | `{}` | Marks all of the caller's notifications read |
 
 ## Views
 
@@ -158,7 +193,7 @@ means not allowed). The server sends one JSON message per change:
 { "workspaceId": "…", "topic": "task", "ids": ["…"], "actorId": "…" }
 ```
 
-Topics: `task`, `comment`, `structure`, `settings`, `members`, `views`. Guests receive
+Topics: `task`, `comment`, `notification`, `structure`, `settings`, `members`, `views`. Time entry changes publish the `task` topic. Guests receive
 `{ "topic": "…" }` only. Refetch what you show for that topic; the payload never contains data.
 
 ## Health

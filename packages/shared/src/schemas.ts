@@ -61,7 +61,14 @@ export const updateFieldSchema = z.object({
 });
 
 export const putDripsSchema = z.object({
-  drips: z.array(z.object({ key: z.enum(DRIP_KEYS as [string, ...string[]]), enabled: z.boolean() })),
+  drips: z.array(
+    z.object({
+      key: z.enum(DRIP_KEYS as [string, ...string[]]),
+      enabled: z.boolean(),
+      /** Only for Drips in DRIP_SETTINGS; checked against that shape. Omit to keep the current settings. */
+      config: z.record(z.string(), z.unknown()).optional(),
+    }),
+  ),
 });
 
 export const PRIORITIES = ['urgent', 'high', 'normal', 'low'] as const;
@@ -101,7 +108,22 @@ export const updateTaskSchema = z.object({
 });
 export const taskListLinkSchema = z.object({ listId: id });
 
-export const createCommentSchema = z.object({ body: z.string().trim().min(1).max(20_000) });
+export const createTimeEntrySchema = z.object({
+  durationSeconds: z.number().int().min(1).max(35_996_400),
+  description: z.string().trim().max(2_000).default(''),
+});
+export const startTimerSchema = z.object({ description: z.string().trim().max(2_000).default('') });
+
+/** Links between tasks, from this task's point of view. */
+export const TASK_LINK_KINDS = ['blocked_by', 'blocking', 'related'] as const;
+export type TaskLinkKind = (typeof TASK_LINK_KINDS)[number];
+export const createTaskLinkSchema = z.object({ taskId: id, kind: z.enum(TASK_LINK_KINDS) });
+export const taskSearchSchema = z.object({
+  q: z.string().trim().min(1).max(200),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+});
+
+export const createCommentSchema = z.object({ body: z.string().trim().min(1).max(20_000), mentionIds: z.array(id).max(50).default([]) });
 export const updateCommentSchema = createCommentSchema;
 
 export const viewConfigSchema = z.object({

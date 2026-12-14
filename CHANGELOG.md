@@ -6,6 +6,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Comment @mentions with member autocomplete and a persistent, live-updating notification inbox.
+  Notifications can be marked read individually or in bulk. Migration `0007_blushing_sentinel`.
+- Time tracking with task timers, manual work logs, per-task totals, and a one-active-timer-per-user
+  workspace rule. The Time tracking Drip is on by default. Migration `0008_strange_dracula`.
 - Documentation in `docs/`: self-hosting, development, architecture, data model, permissions and
   guests, API reference.
 - `drippy admin` operator commands (`health`, `workspace:list|get|create|status|plan|export|import|delete`)
@@ -22,6 +26,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Task IDs (the "Task IDs" Drip, off until a Space sets a prefix): tasks get IDs like `MKT-42`,
   shown in List, Board and the task panel (click to copy a link). `/w/:ws/t/MKT-42` opens a task;
   old IDs keep working after a move or a prefix change. Migration `0005_task_ids`.
+- Dependencies (the "Dependencies" Drip, on by default): link tasks as blocked by, blocking or
+  related, across Lists and Spaces. A task can't be finished while a task blocking it is open, and
+  shows a "Blocked" badge. Optional per-Space rescheduling moves waiting tasks' due dates with their
+  blocker's. Task search by title or ID for pickers. Migration `0006_task_links`.
 - Unit tests for `packages/shared` and the web app's view logic (`pnpm test` runs them).
 
 ### Changed

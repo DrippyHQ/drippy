@@ -174,6 +174,11 @@ function Card({ task, meta, members, overlay }: { task: Task; meta: ListMeta; me
         {meta.drips.due_dates && task.dueDate && <span className={`small ${isOverdue(task.dueDate) && !['done', 'closed'].includes(meta.statuses.find((s) => s.id === task.statusId)?.category ?? '') ? 'overdue' : 'muted'}`}>{formatDue(task.dueDate)}</span>}
         {meta.drips.time_estimates && task.timeEstimate !== null && <span className="small muted" title="Time estimate">⏱ {formatDuration(task.timeEstimate)}</span>}
         {!!task.commentCount && <span className="small muted">✎ {task.commentCount}</span>}
+        {meta.drips.dependencies && !!task.blockedBy && (
+          <span className="badge blocked" title={`Waiting on ${task.blockedBy} open task${task.blockedBy === 1 ? '' : 's'}`}>
+            Blocked
+          </span>
+        )}
       </div>
     </div>
   );

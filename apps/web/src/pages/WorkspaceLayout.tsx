@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, Navigate, NavLink, Outlet, useNavigate } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { del, post, type Folder, type List, type Tree } from '../lib/api.ts';
-import { useCan, useLiveUpdates, useSession, useTree, useWorkspace, useWsId, useWsMutation } from '../lib/queries.ts';
+import { useCan, useLiveUpdates, useNotifications, useSession, useTree, useWorkspace, useWsId, useWsMutation } from '../lib/queries.ts';
 import { Logo } from '../components/Logo.tsx';
 import { InlineInput } from '../components/InlineInput.tsx';
 
@@ -45,6 +45,7 @@ function Sidebar() {
   const qc = useQueryClient();
   const session = useSession();
   const workspace = useWorkspace(ws);
+  const inbox = useNotifications(ws);
   const tree = useTree(ws);
   const can = useCan();
   const [switcher, setSwitcher] = useState(false);
@@ -88,6 +89,7 @@ function Sidebar() {
       {me?.isGuest && <div className="guest-note">You're a guest here. You see only what's been shared with you.</div>}
 
       <nav className="side-nav">
+        <NavLink to={`/w/${ws}/inbox`}>Inbox {inbox.data?.unreadCount ? <span className="nav-count">{inbox.data.unreadCount}</span> : null}</NavLink>
         {can('members.manage') && <NavLink to={`/w/${ws}/settings/members`}>People</NavLink>}
         {can('roles.manage') && <NavLink to={`/w/${ws}/settings/roles`}>Roles</NavLink>}
       </nav>
