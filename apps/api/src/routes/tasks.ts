@@ -16,10 +16,10 @@ import {
   type Permission,
 } from '@drippy/shared';
 import { access, parse } from '../server.ts';
-import { activity, attachments, comments, lists, members, spaces, taskLists, tasks } from '../db/schema.ts';
+import { activity, attachments, comments, lists, members, spaces, statuses, taskLists, tasks } from '../db/schema.ts';
 import { between, atEnd } from '../lib/position.ts';
 import { HttpError, badRequest, forbidden, notFound } from '../lib/errors.ts';
-import { listMeta, remapTaskStatuses } from '../data/meta.ts';
+import { listMeta, matchStatus, remapTaskStatuses } from '../data/meta.ts';
 import { record } from '../data/activity.ts';
 import { mentionedUserIds, notify } from '../data/notifications.ts';
 import { addFollowers, followerIds } from '../data/followers.ts';
@@ -235,7 +235,9 @@ async function updateTask(a: Access, id: string, body: z.infer<typeof updateTask
     patch.statusId = body.statusId;
     change.statusId = body.statusId;
   } else if (moving && !meta.statuses.some((s) => s.id === task.statusId)) {
-    patch.statusId = meta.statuses[0]!.id;
+    // Keep the task where it was: a status with the same name, then the same category (Closed stays Closed).
+    const old = await a.ws.one(statuses, eq(statuses.id, task.statusId));
+    patch.statusId = matchStatus(old ?? undefined, meta.statuses).id;
   }
   if (body.customValues) {
     patch.customValues = await cleanCustomValues(meta, body.customValues, task.customValues);
@@ -243,7 +245,7 @@ async function updateTask(a: Access, id: string, body: z.infer<typeof updateTask
   }
   if (body.statusId && body.statusId !== task.statusId) {
     const values = patch.customValues ?? task.customValues;
-    requireFilled(meta, values, 'before changing status');
+    requireFilled(meta, values, 'before changing the status');
   }
   if (moving) {
     patch.listId = listId;

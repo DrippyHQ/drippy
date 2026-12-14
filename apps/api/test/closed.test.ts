@@ -230,7 +230,7 @@ describe('Closed status: views and guests', () => {
   });
 });
 
-describe('Closed status: migration 0002', () => {
+describe('Closed status: migration 0016', () => {
   it('adds one Closed status at the end of every live set that lacks one, and nothing else', async () => {
     const { db } = await import('../src/db/client.ts');
     const { statuses } = await import('../src/db/schema.ts');
@@ -260,8 +260,10 @@ describe('Closed status: migration 0002', () => {
       { name: 'Closed', category: 'done', position: 'a1' },
     ]);
 
-    const file = new URL('../drizzle/0002_closed_status.sql', import.meta.url);
-    await db.execute(sql.raw(readFileSync(file, 'utf8')));
+    // The Closed backfill is the last statement of migration 0016 (the rest adds columns).
+    const migration = readFileSync(new URL('../drizzle/0016_awesome_doctor_faustus.sql', import.meta.url), 'utf8');
+    const backfill = migration.slice(migration.indexOf('-- Existing workspaces need a Closed status'));
+    await db.execute(sql.raw(backfill));
 
     const names = async (id: string) => ((await metaOf(id)).statuses as any[]).map((s) => `${s.name}:${s.category}`);
     expect(await names(list.id)).toEqual(['Open:todo', 'Done:done', 'Closed:closed']);
@@ -269,7 +271,7 @@ describe('Closed status: migration 0002', () => {
     expect(await names(clash.id)).toEqual(['Open:todo', 'Closed:done', 'Closed (hidden):closed']);
 
     // Running it twice changes nothing.
-    await db.execute(sql.raw(readFileSync(file, 'utf8')));
+    await db.execute(sql.raw(backfill));
     expect(await names(list.id)).toEqual(['Open:todo', 'Done:done', 'Closed:closed']);
   });
 });

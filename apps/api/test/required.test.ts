@@ -26,7 +26,7 @@ describe('required custom fields: on create', () => {
     const client = await field('Client', 'text');
     const res = await owner.req('POST', `${A.w}/tasks`, { listId: list.id, title: 'x' });
     expect(res.statusCode).toBe(400);
-    expect(res.body).toMatch(/"Client"/);
+    expect(res.json().error).toMatch(/"Client"/);
     const { task } = await owner.post(`${A.w}/tasks`, { listId: list.id, title: 'x', customValues: { [client.id]: 'Acme' } });
     expect(task.customValues[client.id]).toBe('Acme');
   });
@@ -36,7 +36,7 @@ describe('required custom fields: on create', () => {
     await field('Client', 'text');
     await field('Budget', 'number');
     const res = await owner.req('POST', `${A.w}/tasks`, { listId: list.id, title: 'x' });
-    expect(res.body).toMatch(/"Client", "Budget"/);
+    expect(res.json().error).toMatch(/"Client", "Budget"/);
   });
 
   it('does not count empty values: blank text, empty labels, an unticked checkbox', async () => {
@@ -108,7 +108,7 @@ describe('required custom fields: on status change', () => {
     const { task, status } = await legacyTask();
     const res = await owner.req('PATCH', `${A.w}/tasks/${task.id}`, { statusId: status('active') });
     expect(res.statusCode).toBe(400);
-    expect(res.body).toMatch(/before changing the status/);
+    expect(res.json().error).toMatch(/before changing the status/);
     expect((await owner.get(`${A.w}/tasks/${task.id}`)).task.statusId).toBe(task.statusId);
   });
 
