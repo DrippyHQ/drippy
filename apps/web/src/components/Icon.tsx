@@ -42,7 +42,7 @@ export function Icon({ name, size = 16 }: { name: IconName; size?: number }) {
 const DROP = 'M12 3c3.6 4.6 6.5 8.1 6.5 11.6a6.5 6.5 0 0 1-13 0C5.5 11.1 8.4 7.6 12 3z';
 
 /** Status glyph: an empty drop for To do, half full for Active, full with a tick for Done. */
-export function StatusDrop({ category, size = 13 }: { category: 'todo' | 'active' | 'done'; size?: number }) {
+export function StatusDrop({ category, size = 13 }: { category: 'todo' | 'active' | 'done' | 'closed'; size?: number }) {
   return (
     <svg className="drop" width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden>
       <path d={DROP} stroke="currentColor" strokeWidth="2.2" fill={category === 'done' ? 'currentColor' : 'none'} />

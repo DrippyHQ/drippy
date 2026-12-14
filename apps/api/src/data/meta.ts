@@ -1,5 +1,5 @@
 import { and, eq, inArray, notInArray, or } from 'drizzle-orm';
-import { resolveDrips } from '@drippy/shared';
+import { resolveDripSettings, resolveDrips } from '@drippy/shared';
 import type { Scoped } from './scoped.ts';
 import { drips, fieldDefs, lists, spaces, statuses, tasks } from '../db/schema.ts';
 import { notFound } from '../lib/errors.ts';
@@ -45,11 +45,16 @@ export async function listMeta(ws: Scoped, listId: string) {
     statusesInherited: st[0]?.scopeType !== 'list',
     fields,
     drips: resolveDrips(dripRows),
+    dripSettings: resolveDripSettings(dripRows),
   };
 }
 
 export async function spaceDrips(ws: Scoped, spaceId: string) {
   return resolveDrips(await ws.select(drips, { where: eq(drips.spaceId, spaceId) }));
+}
+
+export async function spaceDripSettings(ws: Scoped, spaceId: string) {
+  return resolveDripSettings(await ws.select(drips, { where: eq(drips.spaceId, spaceId) }));
 }
 
 /**

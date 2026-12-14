@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { desc, eq, isNull, and } from 'drizzle-orm';
 import { z } from 'zod';
-import { validateFieldValue, type FieldType } from '@drippy/shared';
+import { missingRequired, validateFieldValue, type FieldType } from '@drippy/shared';
 import { access, parse } from '../server.ts';
 import { members, tasks, users } from '../db/schema.ts';
 import { atEnd } from '../lib/position.ts';
@@ -11,6 +11,7 @@ import { listMeta } from '../data/meta.ts';
 import { record } from '../data/activity.ts';
 import type { Scoped } from '../data/scoped.ts';
 import { exportWorkspace } from '../data/admin.ts';
+import { giveKeys } from '../data/taskkeys.ts';
 import { IMPORT_FORMATS, parseImport, toDate, type ImportRow } from '../data/importers.ts';
 
 const idParam = z.object({ id: z.uuid() });
@@ -201,6 +202,10 @@ export function importExportRoutes(app: FastifyInstance) {
     const rows = parseImport(body.format, body.content);
     const people = await memberDirectory(a);
     const { planned, summary } = planImport(rows, meta, people.byKey);
+    if (meta.drips.custom_fields) {
+      const invalid = planned.find((p) => missingRequired(meta.fields, p.customValues).length);
+      if (invalid) throw badRequest(`Imported task "${invalid.row.title}" is missing required fields`);
+    }
     if (body.dryRun) return { dryRun: true, summary, sample: planned.slice(0, 5).map((p) => ({ title: p.row.title, statusId: p.statusId, dueDate: p.row.dueDate, subtask: !!p.parentKey })) };
 
     const created = await a.ws.tx(async (ws) => {
@@ -230,7 +235,7 @@ export function importExportRoutes(app: FastifyInstance) {
       const parentRows = await insertChunks(ws, parents.map((p) => values(p, null, (pos = atEnd(pos)))));
       parents.forEach((p, i) => idByKey.set(p.row.key, parentRows[i]!.id));
       const subs = planned.filter((p) => p.parentKey);
-      await insertChunks(
+      const subRows = await insertChunks(
         ws,
         subs.map((p) => {
           const parentId = idByKey.get(p.parentKey!)!;
@@ -239,6 +244,7 @@ export function importExportRoutes(app: FastifyInstance) {
           return values(p, parentId, position);
         }),
       );
+      await giveKeys(ws, meta.list.spaceId, [...parentRows, ...subRows].map((t) => t.id));
       return parentRows.length + subs.length;
     });
     await record(a, { objectType: 'list', objectId: id, action: 'imported', change: { format: body.format, tasks: created } }, 'task');

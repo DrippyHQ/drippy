@@ -72,6 +72,8 @@ export interface Space {
   color: string;
   position: string;
   archived: boolean;
+  taskPrefix: string | null;
+  nextTaskNumber: number;
 }
 export interface Folder {
   id: string;
@@ -98,7 +100,7 @@ export interface Status {
   id: string;
   name: string;
   color: string;
-  category: 'todo' | 'active' | 'done';
+  category: 'todo' | 'active' | 'done' | 'closed';
   scopeType: 'space' | 'list';
 }
 export interface FieldDef {
@@ -108,6 +110,7 @@ export interface FieldDef {
   scopeType: 'space' | 'list';
   scopeId: string;
   config: { options?: { id: string; label: string; color?: string }[] };
+  required: boolean;
 }
 export interface ListMeta {
   list: List;
@@ -127,6 +130,8 @@ export interface Task {
   statusId: string;
   priority: Priority | null;
   dueDate: string | null;
+  timeEstimate: number | null;
+  taskKey: string | null;
   assigneeIds: string[];
   customValues: Record<string, unknown>;
   /** How the task repeats; null when it doesn't. */

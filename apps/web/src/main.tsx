@@ -17,6 +17,7 @@ import { MembersPage } from './pages/MembersPage.tsx';
 import { RolesPage } from './pages/RolesPage.tsx';
 import { SpaceSettingsPage } from './pages/SpaceSettingsPage.tsx';
 import { SpaceOverviewPage } from './pages/SpaceOverviewPage.tsx';
+import { TaskKeyPage } from './pages/TaskKeyPage.tsx';
 import { InboxPage } from './pages/InboxPage.tsx';
 import { IntegrationsPage } from './pages/IntegrationsPage.tsx';
 import { SearchPage } from './pages/SearchPage.tsx';
@@ -59,6 +60,7 @@ const router = createBrowserRouter([
       { index: true, element: <WorkspaceHome /> },
       { path: 'l/:list', element: <ListPage /> },
       { path: 'inbox', element: <InboxPage /> },
+      { path: 't/:key', element: <TaskKeyPage /> },
       { path: 'search', element: <SearchPage /> },
       { path: 'settings/members', element: <MembersPage /> },
       { path: 'settings/roles', element: <RolesPage /> },

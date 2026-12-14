@@ -3,6 +3,8 @@ import { and, desc, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import {
   createTaskSchema,
+  missingRequired,
+  normalizeTaskKey,
   taskListLinkSchema,
   updateTaskSchema,
   validateFieldValue,
@@ -12,7 +14,7 @@ import {
   type Permission,
 } from '@drippy/shared';
 import { access, parse } from '../server.ts';
-import { activity, attachments, comments, lists, members, taskLists, tasks } from '../db/schema.ts';
+import { activity, attachments, comments, lists, members, spaces, taskLists, tasks } from '../db/schema.ts';
 import { between, atEnd } from '../lib/position.ts';
 import { badRequest, forbidden, notFound } from '../lib/errors.ts';
 import { listMeta, remapTaskStatuses } from '../data/meta.ts';
@@ -21,6 +23,7 @@ import { mentionedUserIds, notify } from '../data/notifications.ts';
 import { addFollowers, followerIds } from '../data/followers.ts';
 import { dependenciesOf, openBlockerCounts } from '../data/dependencies.ts';
 import { timeTotals } from '../data/time.ts';
+import { giveKeys, rekeyAfterMove, taskIdForKey } from '../data/taskkeys.ts';
 import type { Access } from '../data/access.ts';
 import type { Scoped } from '../data/scoped.ts';
 
@@ -73,6 +76,12 @@ async function cleanCustomValues(
   return out;
 }
 
+function requireFilled(meta: Awaited<ReturnType<typeof listMeta>>, values: Record<string, unknown>, when: string) {
+  if (!meta.drips.custom_fields) return;
+  const missing = missingRequired(meta.fields, values);
+  if (missing.length) throw badRequest(`Fill in ${missing.map((f) => `"${f.name}"`).join(', ')} ${when}`);
+}
+
 async function checkAssignees(ws: Scoped, ids: string[] | undefined) {
   if (!ids?.length) return;
   const found = await ws.select(members, { where: inArray(members.userId, ids) });
@@ -103,7 +112,7 @@ async function positionFor(ws: Scoped, listId: string, afterId?: string | null, 
 async function createNextOccurrence(a: Access, task: TaskRow, meta: Awaited<ReturnType<typeof listMeta>>) {
   const today = new Date().toISOString().slice(0, 10);
   const rule = anchorRecurrence(task.recurrence!, task.dueDate ?? today);
-  const open = meta.statuses.find((s) => s.category !== 'done') ?? meta.statuses[0]!;
+  const open = meta.statuses.find((s) => s.category !== 'done' && s.category !== 'closed') ?? meta.statuses[0]!;
   const position = await positionFor(a.ws, task.listId);
   const next = await a.ws.tx(async (ws) => {
     // Take the rule off the finished task first. If the task was finished twice at
@@ -120,6 +129,7 @@ async function createNextOccurrence(a: Access, task: TaskRow, meta: Awaited<Retu
       assigneeIds: task.assigneeIds,
       customValues: task.customValues,
       recurrence: rule,
+      timeEstimate: task.timeEstimate,
       position,
       createdBy: a.userId,
     });
@@ -140,7 +150,8 @@ async function createNextOccurrence(a: Access, task: TaskRow, meta: Awaited<Retu
           createdBy: a.userId,
         })),
       );
-    return created;
+    await giveKeys(ws, meta.list.spaceId, [created.id, ...subs.map((s) => s.id)]);
+    return ws.one(tasks, eq(tasks.id, created.id));
   });
   if (!next) return null;
   await record(a, { objectType: 'task', objectId: next.id, action: 'created', change: { title: next.title, repeatsFrom: task.id } }, 'task');
@@ -177,6 +188,15 @@ export function taskRoutes(app: FastifyInstance) {
         ...linked.map((t) => ({ ...t, position: linkPos.get(t.id) ?? t.position, linked: true, commentCount: 0, ...extra(t.id) })),
       ],
     };
+  });
+
+  app.get('/w/:ws/tasks/key/:key', async (req) => {
+    const a = await access(req);
+    const { key } = parse(z.object({ key: z.string().max(40) }), req.params);
+    const normalized = normalizeTaskKey(key);
+    const taskId = normalized ? await taskIdForKey(a.ws, normalized) : null;
+    if (!taskId) throw notFound('Task not found');
+    return { task: await loadTask(a, taskId) };
   });
 
   /** One task with its subtasks, comments, history and the Lists it is in. */
@@ -221,10 +241,12 @@ export function taskRoutes(app: FastifyInstance) {
       if (!parent || parent.listId !== body.listId) throw badRequest('Parent task must be in the same List');
       if (parent.parentTaskId) throw badRequest('Subtasks cannot have their own subtasks');
     }
-    const statusId = body.statusId ?? meta.statuses[0]?.id;
+    const statusId = body.statusId ?? meta.statuses.find((s) => s.category !== 'closed')?.id;
     if (!statusId || !meta.statuses.some((s) => s.id === statusId)) throw badRequest('Status does not belong to this List');
     await checkAssignees(a.ws, body.assigneeIds);
 
+    const customValues = await cleanCustomValues(meta, body.customValues ?? {});
+    requireFilled(meta, customValues, 'to create a task here');
     const task = await a.ws.insert(tasks, {
       listId: body.listId,
       parentTaskId,
@@ -233,19 +255,22 @@ export function taskRoutes(app: FastifyInstance) {
       statusId,
       priority: body.priority ?? null,
       dueDate: body.dueDate ?? null,
+      timeEstimate: body.timeEstimate ?? null,
       assigneeIds: body.assigneeIds ?? [],
-      customValues: await cleanCustomValues(meta, body.customValues ?? {}),
+      customValues,
       recurrence: body.recurrence ?? null,
       position: await positionFor(a.ws, body.listId, body.afterId, body.beforeId, parentTaskId),
       createdBy: a.userId,
     });
+    await giveKeys(a.ws, meta.list.spaceId, [task.id]);
+    const created = (await a.ws.one(tasks, eq(tasks.id, task.id)))!;
     await record(a, { objectType: 'task', objectId: task.id, action: 'created', change: { title: task.title } }, 'task');
     await addFollowers(a.ws, task.id, [a.userId, ...task.assigneeIds, ...mentionedUserIds(task.description)]);
     await notify(a, task, [
       { kind: 'mentioned', userIds: mentionedUserIds(task.description) },
       { kind: 'assigned', userIds: task.assigneeIds },
     ]);
-    return { task };
+    return { task: created };
   });
 
   app.patch('/w/:ws/tasks/:id', async (req) => {
@@ -266,7 +291,7 @@ export function taskRoutes(app: FastifyInstance) {
     const patch: Partial<typeof tasks.$inferInsert> = { updatedAt: new Date() };
     const change: Record<string, unknown> = {};
     if (body.recurrence && task.parentTaskId) throw badRequest('Subtasks cannot repeat; make the parent task repeat');
-    for (const k of ['title', 'description', 'priority', 'dueDate', 'assigneeIds', 'recurrence'] as const) {
+    for (const k of ['title', 'description', 'priority', 'dueDate', 'timeEstimate', 'assigneeIds', 'recurrence'] as const) {
       if (body[k] !== undefined) {
         (patch as Record<string, unknown>)[k] = body[k];
         change[k] = body[k];
@@ -284,6 +309,10 @@ export function taskRoutes(app: FastifyInstance) {
       patch.customValues = await cleanCustomValues(meta, body.customValues, task.customValues);
       change.customValues = body.customValues;
     }
+    if (body.statusId && body.statusId !== task.statusId) {
+      const values = patch.customValues ?? task.customValues;
+      requireFilled(meta, values, 'before changing status');
+    }
     if (moving) {
       patch.listId = listId;
       change.listId = listId;
@@ -296,10 +325,12 @@ export function taskRoutes(app: FastifyInstance) {
       const [row] = await ws.update(tasks, eq(tasks.id, id), patch);
       if (moving) {
         // Subtasks travel with their parent.
-        await ws.update(tasks, eq(tasks.parentTaskId, id), { listId });
+        const subs = await ws.update(tasks, eq(tasks.parentTaskId, id), { listId });
         await ws.delete(taskLists, and(eq(taskLists.taskId, id), eq(taskLists.listId, listId))!);
+        const fromSpaceId = (await ws.one(lists, eq(lists.id, task.listId)))!.spaceId;
+        if (fromSpaceId !== meta.list.spaceId) await rekeyAfterMove(ws, meta.list.spaceId, [id, ...subs.map((s) => s.id)]);
       }
-      return row!;
+      return (await ws.one(tasks, eq(tasks.id, row!.id)))!;
     });
     if (moving) {
       // Subtasks may now carry statuses from the old List.
@@ -326,7 +357,7 @@ export function taskRoutes(app: FastifyInstance) {
       await record(a, { objectType: 'task', objectId: id, action: 'moved' }, 'task');
     }
     const category = (statusId: string) => meta.statuses.find((s) => s.id === statusId)?.category;
-    const finished = statusChanged && category(updated.statusId) === 'done' && category(task.statusId) !== 'done';
+    const finished = statusChanged && ['done', 'closed'].includes(category(updated.statusId) ?? '') && !['done', 'closed'].includes(category(task.statusId) ?? '');
     if (finished && updated.recurrence && !updated.parentTaskId) {
       const next = await createNextOccurrence(a, updated, meta);
       return next ? { task: { ...updated, recurrence: null }, nextTask: next } : { task: { ...updated, recurrence: null } };

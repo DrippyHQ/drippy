@@ -226,9 +226,11 @@ export const spaces = pgTable(
     color: text('color').notNull().default('#1f8a70'),
     position: position('position').notNull(),
     archived: boolean('archived').notNull().default(false),
+    taskPrefix: text('task_prefix'),
+    nextTaskNumber: integer('next_task_number').notNull().default(1),
     createdAt: createdAt(),
   },
-  (t) => [index('spaces_ws_pos_idx').on(t.workspaceId, t.position), wsUnique('spaces_ws_id_uq', t)],
+  (t) => [index('spaces_ws_pos_idx').on(t.workspaceId, t.position), wsUnique('spaces_ws_id_uq', t), uniqueIndex('spaces_ws_prefix_uq').on(t.workspaceId, t.taskPrefix)],
 );
 
 export const folders = pgTable(
@@ -284,7 +286,7 @@ export const statuses = pgTable(
     scopeId: uuid('scope_id').notNull(),
     name: text('name').notNull(),
     color: text('color').notNull(),
-    category: text('category', { enum: ['todo', 'active', 'done'] }).notNull(),
+    category: text('category', { enum: ['todo', 'active', 'done', 'closed'] }).notNull(),
     position: position('position').notNull(),
     /** Removed statuses are kept so old tasks still point at something. */
     archived: boolean('archived').notNull().default(false),
@@ -302,6 +304,7 @@ export const fieldDefs = pgTable(
     name: text('name').notNull(),
     type: text('type').notNull(),
     config: jsonb('config').$type<{ options?: { id: string; label: string; color?: string }[] }>().notNull().default({}),
+    required: boolean('required').notNull().default(false),
     position: position('position').notNull(),
     createdAt: createdAt(),
   },
@@ -358,6 +361,8 @@ export const tasks = pgTable(
     statusId: uuid('status_id').notNull(),
     priority: text('priority', { enum: ['urgent', 'high', 'normal', 'low'] }),
     dueDate: date('due_date'),
+    timeEstimate: integer('time_estimate'),
+    taskKey: text('task_key'),
     assigneeIds: uuid('assignee_ids').array().notNull().default(sql`'{}'::uuid[]`),
     customValues: jsonb('custom_values').$type<Record<string, unknown>>().notNull().default({}),
     /** How the task repeats (see @drippy/shared recurrence). Moves to the next copy when this one is finished. */
@@ -392,6 +397,20 @@ export const taskLists = pgTable(
     index('task_lists_list_idx').on(t.workspaceId, t.listId),
     wsFk('task_lists_task_fk', [t.workspaceId, t.taskId], [tasks.workspaceId, tasks.id]).onDelete('cascade'),
     wsFk('task_lists_list_fk', [t.workspaceId, t.listId], [lists.workspaceId, lists.id]).onDelete('cascade'),
+  ],
+);
+
+export const taskKeys = pgTable(
+  'task_keys',
+  {
+    workspaceId: workspaceRef(),
+    key: text('key').notNull(),
+    taskId: uuid('task_id').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.workspaceId, t.key] }),
+    index('task_keys_task_idx').on(t.workspaceId, t.taskId),
+    wsFk('task_keys_task_fk', [t.workspaceId, t.taskId], [tasks.workspaceId, tasks.id]).onDelete('cascade'),
   ],
 );
 
@@ -670,6 +689,7 @@ export const TENANT_TABLES = {
   tasks,
   taskLists,
   taskDependencies,
+  taskKeys,
   taskFollowers,
   timeEntries,
   comments,

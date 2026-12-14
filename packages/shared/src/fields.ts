@@ -44,3 +44,23 @@ export function validateFieldValue(type: FieldType, config: FieldConfig, value: 
     }
   }
 }
+
+/**
+ * Whether a stored value counts as filled in for a required field. Empty
+ * strings and lists do not, and an unticked checkbox does not: a required
+ * checkbox has to be ticked.
+ */
+export function isFilled(type: FieldType, value: unknown): boolean {
+  if (value === null || value === undefined || value === '') return false;
+  if (Array.isArray(value)) return value.length > 0;
+  if (type === 'checkbox') return value === true;
+  return true;
+}
+
+/** The required fields that have no value yet, in the order given. */
+export function missingRequired<F extends { id: string; type: string; required?: boolean }>(
+  fields: F[],
+  values: Record<string, unknown>,
+): F[] {
+  return fields.filter((f) => f.required && !isFilled(f.type as FieldType, values[f.id]));
+}

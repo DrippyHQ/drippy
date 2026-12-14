@@ -19,7 +19,7 @@ import { PRIORITY_META, formatDue, isOverdue, type Group } from '../lib/viewlogi
 import { useCreateTask, useUpdateTask } from '../lib/taskMutations.ts';
 import { useTaskRights } from '../lib/queries.ts';
 import { Avatars } from './TaskBits.tsx';
-import { InlineInput } from './InlineInput.tsx';
+import { QuickAdd } from './QuickAdd.tsx';
 import { formatDuration } from '../lib/time.ts';
 import { safeKey } from './ListView.tsx';
 
@@ -115,15 +115,7 @@ function Column({
         </SortableContext>
         {canCreate &&
           (adding ? (
-            <InlineInput
-              keepOpen
-              className="inline-input card-input"
-              placeholder="Task name, then Enter"
-              onDone={(title) => {
-                if (title === null) return setAdding(false);
-                create.mutate({ title, ...(group.patch ?? {}) });
-              }}
-            />
+            <QuickAdd meta={meta} members={members} preset={group.patch} className="inline-input card-input" placeholder="Task name, then Enter" onCreate={(body) => create.mutate(body)} onClose={() => setAdding(false)} />
           ) : (
             <button className="column-add" onClick={() => setAdding(true)}>
               + Add task
@@ -163,6 +155,7 @@ function Card({ task, meta, members, overlay }: { task: Task; meta: ListMeta; me
         </div>
       )}
       <div className="card-title">{task.title}</div>
+      {task.taskKey && <span className="badge mono">{task.taskKey}</span>}
       <div className="card-meta">
         <Avatars ids={task.assigneeIds} members={members} />
         <span className="grow" />
@@ -187,6 +180,7 @@ function Card({ task, meta, members, overlay }: { task: Task; meta: ListMeta; me
             ◷ {formatDuration(task.timeSeconds)}
           </span>
         )}
+        {meta.drips.time_estimates && task.timeEstimate !== null && <span className="time-badge" title="Time estimate">⌛ {formatDuration(task.timeEstimate * 60)}</span>}
         {!!task.commentCount && <span className="small muted">✎ {task.commentCount}</span>}
       </div>
     </div>

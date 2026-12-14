@@ -80,7 +80,7 @@ export function TaskPanel({
     <Drawer onClose={onClose}>
       <div className="panel-top">
         <span className="muted small">
-          {m.space.name} / {m.list.name}
+          {m.space.name} / {m.list.name}{task.taskKey ? <> / <code>{task.taskKey}</code></> : null}
         </span>
         <span className="grow" />
         <FollowButton ws={ws} taskId={task.id} />
@@ -107,7 +107,7 @@ export function TaskPanel({
             statuses={m.statuses}
             disabled={!canEdit}
             onChange={(statusId) => {
-              const finishing = m.statuses.find((s) => s.id === statusId)?.category === 'done';
+              const finishing = ['done', 'closed'].includes(m.statuses.find((s) => s.id === statusId)?.category ?? '');
               const waiting = data.blockedBy.filter((t) => !t.done).length;
               if (finishing && waiting && !confirm(`This task is still waiting on ${waiting} unfinished task${waiting === 1 ? '' : 's'}. Finish it anyway?`)) return;
               change({ statusId });
@@ -125,6 +125,20 @@ export function TaskPanel({
               <DueDate value={task.dueDate} disabled={!canEdit} onChange={(dueDate) => change({ dueDate })} />
             </dd>
           </>
+        )}
+        {m.drips.time_estimates && (
+          <FieldRow name="Estimate">
+            <input
+              type="number"
+              min="0"
+              max="525600"
+              step="1"
+              value={task.timeEstimate ?? ''}
+              disabled={!canEdit}
+              placeholder="Minutes"
+              onChange={(e) => change({ timeEstimate: e.target.value === '' ? null : Number(e.target.value) })}
+            />
+          </FieldRow>
         )}
         {!task.parentTaskId && (
           <>

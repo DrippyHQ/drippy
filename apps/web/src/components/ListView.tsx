@@ -11,7 +11,7 @@ import { useCreateTask, useUpdateTask } from '../lib/taskMutations.ts';
 import { useTaskRights } from '../lib/queries.ts';
 import { DueDate, FieldValue, PeoplePicker, PriorityPicker, StatusPill } from './TaskBits.tsx';
 import { formatDuration } from '../lib/time.ts';
-import { InlineInput } from './InlineInput.tsx';
+import { QuickAdd } from './QuickAdd.tsx';
 
 interface Props {
   ws: string;
@@ -113,14 +113,7 @@ function GroupBlock({ group, ws, listId, meta, members, allTasks, manualOrder, g
           {rights.create &&
             (adding ? (
               <div className="lv-add">
-                <InlineInput
-                  keepOpen
-                  placeholder="Task name, then Enter"
-                  onDone={(title) => {
-                    if (title === null) return setAdding(false);
-                    create.mutate({ title, ...(group.patch ?? {}) });
-                  }}
-                />
+                <QuickAdd meta={meta} members={members} preset={group.patch} onCreate={(body) => create.mutate(body)} onClose={() => setAdding(false)} />
               </div>
             ) : (
               <button className="lv-add-btn" onClick={() => setAdding(true)}>
@@ -176,6 +169,7 @@ function Row({
       <span className="lv-name">
         <StatusPill status={status} statuses={meta.statuses} disabled={!canEdit} onChange={(statusId) => onChange({ statusId })} />
         {task.parentTaskId && <span className="sub-mark">↳</span>}
+        {task.taskKey && <span className="badge mono">{task.taskKey}</span>}
         <span className="ellipsis title">{task.title}</span>
         {task.linked && <span className="badge" title="Lives in another List">linked</span>}
         {!!task.openBlockers && (
@@ -194,6 +188,7 @@ function Row({
             ◷ {formatDuration(task.timeSeconds)}
           </span>
         )}
+        {meta.drips.time_estimates && task.timeEstimate !== null && <span className="badge" title="Time estimate">⌛ {formatDuration(task.timeEstimate * 60)}</span>}
         {!!task.commentCount && <span className="badge">✎ {task.commentCount}</span>}
       </span>
       <span>

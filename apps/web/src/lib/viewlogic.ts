@@ -19,6 +19,8 @@ function valueOf(task: Task, field: string): unknown {
       return task.assigneeIds;
     case 'due':
       return task.dueDate;
+    case 'estimate':
+      return task.timeEstimate;
     case 'title':
       return task.title;
     default:
@@ -141,6 +143,39 @@ export function groupTasks(tasks: Task[], groupBy: string | null, meta: ListMeta
   return [{ key: 'all', label: 'All tasks', patch: null, tasks }];
 }
 
+/**
+ * Tasks a view shows before filters: closed tasks, and everything under a
+ * closed task, are left out unless the view shows closed tasks.
+ */
+export function visibleTasks(tasks: Task[], config: Pick<ViewConfig, 'showClosed'>, meta: ListMeta): Task[] {
+  if (config.showClosed) return tasks;
+  const closedIds = new Set(meta.statuses.filter((s) => s.category === 'closed').map((s) => s.id));
+  const byId = new Map(tasks.map((t) => [t.id, t]));
+  const closed = new Map<string, boolean>();
+  const isClosed = (t: Task, seen = new Set<string>()): boolean => {
+    const known = closed.get(t.id);
+    if (known !== undefined) return known;
+    const parent = t.parentTaskId ? byId.get(t.parentTaskId) : undefined;
+    // `seen` guards against a parent loop in bad data.
+    const result = closedIds.has(t.statusId) || (!!parent && !seen.has(parent.id) && isClosed(parent, seen.add(t.id)));
+    closed.set(t.id, result);
+    return result;
+  };
+  return tasks.filter((t) => !isClosed(t));
+}
+
+/** Everything between the raw tasks and what a List or Board view draws. */
+export function buildGroups(tasks: Task[], config: ViewConfig, viewType: 'list' | 'board', meta: ListMeta, members: Member[]): Group[] {
+  const visible = visibleTasks(tasks, config, meta);
+  const top = config.showSubtasks ? visible : visible.filter((t) => !t.parentTaskId);
+  const sorted = sortTasks(applyFilters(top, config), config, meta);
+  const groupBy = viewType === 'board' ? (config.groupBy ?? 'status') : config.groupBy;
+  const grouped = groupTasks(sorted, groupBy, meta, members);
+  if (groupBy !== 'status' || config.showClosed) return grouped;
+  const closedIds = new Set(meta.statuses.filter((s) => s.category === 'closed').map((s) => s.id));
+  return grouped.filter((g) => !closedIds.has(g.key));
+}
+
 export function groupOptions(meta: ListMeta) {
   const opts = [
     { value: '', label: 'None' },
@@ -160,6 +195,7 @@ export function sortOptions(meta: ListMeta) {
   ];
   if (meta.drips.priority) opts.push({ value: 'priority', label: 'Priority' });
   if (meta.drips.due_dates) opts.push({ value: 'due', label: 'Due date' });
+  if (meta.drips.time_estimates) opts.push({ value: 'estimate', label: 'Time estimate' });
   for (const f of meta.fields) if (['text', 'number', 'date'].includes(f.type)) opts.push({ value: `cf:${f.id}`, label: f.name });
   return opts;
 }

@@ -47,7 +47,54 @@ export function SpaceSettingsPage() {
       <h2>Drips</h2>
       <p className="muted">Turn features on or off for this Space. Off keeps the data; it just hides the feature.</p>
       <DripsEditor ws={ws} spaceId={spaceId} />
+
+      <h2>Task IDs</h2>
+      <p className="muted">
+        Give every task in this Space a short ID like <code>{space.taskPrefix ?? 'MKT'}-42</code>. Each Space needs its own prefix. A task that
+        moves to another Space gets an ID there, and its old ID keeps working.
+      </p>
+      <TaskIdsEditor key={`${space.taskPrefix}:${space.nextTaskNumber}`} ws={ws} spaceId={spaceId} prefix={space.taskPrefix} next={space.nextTaskNumber} />
     </div>
+  );
+}
+
+function TaskIdsEditor({ ws, spaceId, prefix, next }: { ws: string; spaceId: string; prefix: string | null; next: number }) {
+  const [draft, setDraft] = useState(prefix ?? '');
+  const [startAt, setStartAt] = useState(String(next));
+  const save = useWsMutation(ws, (body: { prefix: string; startAt?: number }) => put(`/w/${ws}/spaces/${spaceId}/task-ids`, body));
+  const startNum = Number(startAt);
+  const changedStart = startAt !== String(next) && Number.isInteger(startNum) && startNum >= 1;
+  const dirty = draft.trim().toUpperCase() !== (prefix ?? '') || changedStart;
+  return (
+    <form
+      className="row gap wrap card-box"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (prefix && draft.trim().toUpperCase() !== prefix && !confirm(`Rename every ${prefix}-… ID to ${draft.trim().toUpperCase()}-…? Old IDs keep working.`)) return;
+        save.mutate({ prefix: draft, ...(changedStart ? { startAt: startNum } : {}) }, { onError: (err) => alert(err.message) });
+      }}
+    >
+      <label className="tool">
+        Prefix
+        <input
+          required
+          className="mono"
+          placeholder="MKT"
+          maxLength={10}
+          pattern="[A-Za-z][A-Za-z0-9]{1,9}"
+          title="2 to 10 letters or digits, starting with a letter"
+          value={draft}
+          onChange={(e) => setDraft(e.target.value.toUpperCase())}
+        />
+      </label>
+      <label className="tool" title={prefix ? 'The number the next new task gets. It can only go up.' : 'The number the oldest task gets.'}>
+        {prefix ? 'Next number' : 'Start at'}
+        <input type="number" min={prefix ? next : 1} value={startAt} onChange={(e) => setStartAt(e.target.value)} style={{ width: 110 }} />
+      </label>
+      <button className="btn primary" disabled={!dirty || save.isPending}>
+        {prefix ? 'Save' : 'Turn on task IDs'}
+      </button>
+    </form>
   );
 }
 
@@ -99,6 +146,7 @@ function StatusEditor({ ws, scopeType, scopeId }: { ws: string; scopeType: 'spac
               { name: 'To do', color: '#8a94a6', category: 'todo' },
               { name: 'In progress', color: '#2f80ed', category: 'active' },
               { name: 'Done', color: '#27ae60', category: 'done' },
+              { name: 'Closed', color: '#5f6b7a', category: 'closed' },
             ])
           }
         >
@@ -117,6 +165,7 @@ function StatusEditor({ ws, scopeType, scopeId }: { ws: string; scopeType: 'spac
             <option value="todo">Not started</option>
             <option value="active">In progress</option>
             <option value="done">Done</option>
+            <option value="closed">Closed (hidden)</option>
           </select>
           <button className="icon-btn" disabled={i === 0} onClick={() => move(i, -1)}>
             ↑
@@ -180,9 +229,11 @@ function FieldsEditor({ ws, spaceId }: { ws: string; spaceId: string }) {
       name,
       type,
       config: needsOptions(type) ? { options: parseOptions(options) } : {},
+      required,
     }),
   );
-  const update = useWsMutation(ws, ({ id, config }: { id: string; config: FieldDef['config'] }) => patch(`/w/${ws}/fields/${id}`, { config }));
+  const [required, setRequired] = useState(false);
+  const update = useWsMutation(ws, ({ id, ...body }: { id: string; config?: FieldDef['config']; required?: boolean }) => patch(`/w/${ws}/fields/${id}`, body));
   const remove = useWsMutation(ws, (id: string) => del(`/w/${ws}/fields/${id}`));
 
   return (
@@ -201,6 +252,10 @@ function FieldsEditor({ ws, spaceId }: { ws: string; spaceId: string }) {
             />
           )}
           <span className="grow" />
+          <label className="tool small" title="Tasks need a value when they are created and whenever their status changes">
+            <input type="checkbox" checked={f.required} onChange={(e) => update.mutate({ id: f.id, required: e.target.checked })} />
+            Required
+          </label>
           <button className="btn small ghost danger" onClick={() => confirm(`Delete the field "${f.name}"?`) && remove.mutate(f.id)}>
             Delete
           </button>
@@ -210,7 +265,7 @@ function FieldsEditor({ ws, spaceId }: { ws: string; spaceId: string }) {
         className="row gap wrap"
         onSubmit={(e) => {
           e.preventDefault();
-          create.mutate(undefined, { onSuccess: () => (setName(''), setOptions('')), onError: (err) => alert(err.message) });
+          create.mutate(undefined, { onSuccess: () => (setName(''), setOptions(''), setRequired(false)), onError: (err) => alert(err.message) });
         }}
       >
         <input required placeholder="Field name, e.g. Channel" value={name} onChange={(e) => setName(e.target.value)} />
@@ -222,6 +277,10 @@ function FieldsEditor({ ws, spaceId }: { ws: string; spaceId: string }) {
           ))}
         </select>
         {needsOptions(type) && <input required placeholder="Options: Instagram, LinkedIn, TikTok" value={options} onChange={(e) => setOptions(e.target.value)} />}
+        <label className="tool small">
+          <input type="checkbox" checked={required} onChange={(e) => setRequired(e.target.checked)} />
+          Required
+        </label>
         <button className="btn primary">Add field</button>
       </form>
     </div>
@@ -248,24 +307,38 @@ function mergeOptions(existing: { id: string; label: string; color?: string }[],
 function DripsEditor({ ws, spaceId }: { ws: string; spaceId: string }) {
   const drips = useQuery({
     queryKey: ['ws', ws, 'drips', spaceId],
-    queryFn: () => get<{ drips: Record<string, boolean> }>(`/w/${ws}/spaces/${spaceId}/drips`).then((r) => r.drips),
+    queryFn: () => get<{ drips: Record<string, boolean>; settings: { dependencies: { reschedule: boolean } } }>(`/w/${ws}/spaces/${spaceId}/drips`),
   });
-  const save = useWsMutation(ws, (body: { key: string; enabled: boolean }) => put(`/w/${ws}/spaces/${spaceId}/drips`, { drips: [body] }));
+  const save = useWsMutation(ws, (body: { key: string; enabled: boolean; config?: Record<string, unknown> }) =>
+    put(`/w/${ws}/spaces/${spaceId}/drips`, { drips: [body] }),
+  );
   return (
     <div className="drips">
       {DRIPS.map((d) => (
-        <label key={d.key} className="drip">
-          <input
-            type="checkbox"
-            className="switch"
-            checked={drips.data?.[d.key] ?? d.defaultEnabled}
-            onChange={(e) => save.mutate({ key: d.key, enabled: e.target.checked })}
-          />
-          <span>
-            <b>{d.name}</b>
-            <span className="muted small">{d.description}</span>
-          </span>
-        </label>
+        <div key={d.key}>
+          <label className="drip">
+            <input
+              type="checkbox"
+              className="switch"
+              checked={drips.data?.drips[d.key] ?? d.defaultEnabled}
+              onChange={(e) => save.mutate({ key: d.key, enabled: e.target.checked }, { onError: (err) => alert(err.message) })}
+            />
+            <span>
+              <b>{d.name}</b>
+              <span className="muted small">{d.description}</span>
+            </span>
+          </label>
+          {d.key === 'dependencies' && drips.data?.drips.dependencies && (
+            <label className="drip-setting small">
+              <input
+                type="checkbox"
+                checked={drips.data.settings.dependencies.reschedule}
+                onChange={(e) => save.mutate({ key: 'dependencies', enabled: true, config: { reschedule: e.target.checked } }, { onError: (err) => alert(err.message) })}
+              />
+              Reschedule waiting tasks: when a blocking task's due date moves, move theirs by the same number of days
+            </label>
+          )}
+        </div>
       ))}
     </div>
   );
