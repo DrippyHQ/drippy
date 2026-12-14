@@ -165,11 +165,11 @@ export function visibleTasks(tasks: Task[], config: Pick<ViewConfig, 'showClosed
 }
 
 /** Everything between the raw tasks and what a List or Board view draws. */
-export function buildGroups(tasks: Task[], config: ViewConfig, viewType: 'list' | 'board', meta: ListMeta, members: Member[]): Group[] {
+export function buildGroups(tasks: Task[], config: ViewConfig, viewType: 'list' | 'board' | 'calendar', meta: ListMeta, members: Member[], meId?: string): Group[] {
   const visible = visibleTasks(tasks, config, meta);
   const top = config.showSubtasks ? visible : visible.filter((t) => !t.parentTaskId);
-  const sorted = sortTasks(applyFilters(top, config), config, meta);
-  const groupBy = viewType === 'board' ? (config.groupBy ?? 'status') : config.groupBy;
+  const sorted = sortTasks(applyFilters(top, config, meId), config, meta);
+  const groupBy = viewType === 'board' ? (config.groupBy ?? 'status') : viewType === 'calendar' ? null : config.groupBy;
   const grouped = groupTasks(sorted, groupBy, meta, members);
   if (groupBy !== 'status' || config.showClosed) return grouped;
   const closedIds = new Set(meta.statuses.filter((s) => s.category === 'closed').map((s) => s.id));
@@ -222,3 +222,22 @@ export function formatDue(date: string | null) {
 }
 
 export const isOverdue = (date: string | null) => !!date && date < new Date().toISOString().slice(0, 10);
+
+/** How many top-level tasks a view hides because they are closed. */
+export function closedCount(tasks: Task[], meta: ListMeta): number {
+  const closedIds = new Set(meta.statuses.filter((s) => s.category === 'closed').map((s) => s.id));
+  return tasks.filter((t) => !t.parentTaskId && closedIds.has(t.statusId)).length;
+}
+
+/** The subtasks of each task among `tasks`, in manual order. */
+export function childrenByParent(tasks: Task[]): Map<string, Task[]> {
+  const out = new Map<string, Task[]>();
+  for (const t of tasks) {
+    if (!t.parentTaskId) continue;
+    const list = out.get(t.parentTaskId) ?? [];
+    list.push(t);
+    out.set(t.parentTaskId, list);
+  }
+  for (const list of out.values()) list.sort((a, b) => (a.position < b.position ? -1 : a.position > b.position ? 1 : 0));
+  return out;
+}

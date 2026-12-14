@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { ViewConfig } from '@drippy/shared';
 import type { ListMeta, Member, Status, Task } from './api.ts';
-import { applyFilters, buildGroups, groupTasks, sortTasks, visibleTasks } from './viewlogic.ts';
+import { ME, applyFilters, buildGroups, childrenByParent, closedCount, groupTasks, sortTasks, visibleTasks } from './viewlogic.ts';
 
 const status = (id: string, category: Status['category']): Status => ({ id, name: id, color: '#888888', category, scopeType: 'space' });
 const STATUSES = [status('todo', 'todo'), status('doing', 'active'), status('done', 'done'), status('closed', 'closed')];
@@ -238,5 +238,31 @@ describe('groupTasks', () => {
       ['No Channel', 1],
     ]);
     expect(groupTasks([task()], 'cf:f-num', dd, []).map((g) => g.key)).toEqual(['all']);
+  });
+});
+
+describe('List page helpers', () => {
+  it('buildGroups resolves "Assigned to me" for whoever is looking', () => {
+    const mine = task({ assigneeIds: ['me'] });
+    const theirs = task({ assigneeIds: ['other'] });
+    const cfg = config({ filters: [{ field: 'assignee', op: 'is', value: ME }] });
+    expect(ids(buildGroups([mine, theirs], cfg, 'list', meta(), [], 'me')[0]!.tasks)).toEqual([mine.id]);
+  });
+  it('buildGroups never groups a calendar', () => {
+    const groups = buildGroups([task(), task()], config({ groupBy: 'status' }), 'calendar', meta(), []);
+    expect(groups.map((g) => g.key)).toEqual(['all']);
+  });
+  it('closedCount counts closed top-level tasks only', () => {
+    const parent = task({ statusId: 'closed' });
+    const child = task({ statusId: 'closed', parentTaskId: parent.id });
+    expect(closedCount([parent, child, task(), task({ statusId: 'done' })], meta())).toBe(1);
+  });
+  it('childrenByParent lists subtasks under their parent in manual order', () => {
+    const parent = task();
+    const b = task({ parentTaskId: parent.id, position: 'b0' });
+    const a = task({ parentTaskId: parent.id, position: 'a5' });
+    const map = childrenByParent([parent, b, a]);
+    expect(ids(map.get(parent.id)!)).toEqual([a.id, b.id]);
+    expect(map.has(a.id)).toBe(false);
   });
 });

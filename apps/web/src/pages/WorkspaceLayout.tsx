@@ -10,6 +10,8 @@ import { useTheme } from '../lib/theme.ts';
 import { InlineInput } from '../components/InlineInput.tsx';
 import { TimerPill } from '../components/TimeTracking.tsx';
 import { VerifyEmailBanner } from './AccountPages.tsx';
+import { CommandPalette } from '../components/CommandPalette.tsx';
+import { CommandsProvider } from '../lib/commands.tsx';
 
 export function WorkspaceLayout() {
   const ws = useWsId();
@@ -27,25 +29,28 @@ export function WorkspaceLayout() {
   if (workspace.error) return <Navigate to="/" replace />;
 
   return (
-    <div className={`shell${navOpen ? ' nav-open' : ''}`}>
-      <Sidebar />
-      {navOpen && <div className="nav-scrim" onClick={() => setNavOpen(false)} />}
-      <main className="main">
-        <div className="mobile-bar">
-          <button className="icon-btn" onClick={() => setNavOpen(true)} aria-label="Open menu">
-            <Icon name="menu" />
-          </button>
-          <Logo size={20} />
-          <span className="ellipsis grow">{workspace.data?.workspace.name}</span>
-          <TimerPill ws={ws} onOpen={(listId, taskId) => navigate(`/w/${ws}/l/${listId}?task=${taskId}`)} />
-          <Link className="icon-btn" to={`/w/${ws}/inbox`} aria-label="Inbox">
-            <Icon name="inbox" />
-          </Link>
-        </div>
-        <VerifyEmailBanner />
-        <Outlet />
-      </main>
-    </div>
+    <CommandsProvider>
+      <div className={`shell${navOpen ? ' nav-open' : ''}`}>
+        <Sidebar />
+        {navOpen && <div className="nav-scrim" onClick={() => setNavOpen(false)} />}
+        <main className="main">
+          <div className="mobile-bar">
+            <button className="icon-btn" onClick={() => setNavOpen(true)} aria-label="Open menu">
+              <Icon name="menu" />
+            </button>
+            <Logo size={20} />
+            <span className="ellipsis grow">{workspace.data?.workspace.name}</span>
+            <TimerPill ws={ws} onOpen={(listId, taskId) => navigate(`/w/${ws}/l/${listId}?task=${taskId}`)} />
+            <Link className="icon-btn" to={`/w/${ws}/inbox`} aria-label="Inbox">
+              <Icon name="inbox" />
+            </Link>
+          </div>
+          <VerifyEmailBanner />
+          <Outlet />
+        </main>
+        <CommandPalette ws={ws} />
+      </div>
+    </CommandsProvider>
   );
 }
 

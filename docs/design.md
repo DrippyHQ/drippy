@@ -24,6 +24,30 @@ so Drippy doesn't read as another dark-sidebar, rainbow-status project tool.
   swipe, the Calendar shows the month as an agenda of days with tasks, and wide tables scroll sideways.
   `useMedia(NARROW)` in `lib/useMedia.ts` matches the same breakpoint in components.
 
+## Working in a List
+
+- **Quick actions (Ctrl K, Cmd K on a Mac):** a menu over any workspace page, also opened by the
+  "Quick actions" button on a List. It lists what the open page offers (a List adds New task, switch
+  view, Assigned to me, Show or hide closed, Import), places to go (Inbox, Space overviews, Lists) and
+  tasks: type a task ID such as `ACM-12` to open it, or two or more letters of a name to search.
+  Arrow keys move, Enter runs, Esc closes. A page adds its own entries with `usePageCommands` from
+  `src/lib/commands.tsx`; the menu itself is `src/components/CommandPalette.tsx`.
+- **Show closed:** when the List has a Closed status, the view toolbar shows a "Show closed · N" chip
+  (N is the closed top-level tasks). Closed tasks, and everything under them, stay out of every view
+  until it is on. Saving the view keeps the choice.
+- **Subtask tree:** in List view, a task with subtasks has a ▸ button that opens them under it, and
+  "Expand all" opens every one. Turning on the "Subtasks" checkbox lists subtasks as rows of their own
+  instead.
+- **Bulk select:** each row has a checkbox (the header one selects every shown task). While tasks are
+  selected a bar at the bottom sets a status, assigns them to you, sets a due date or deletes them.
+  Each task is saved on its own, so required fields, blockers and rights still apply; the bar lists the
+  tasks the server refused.
+- **Time column:** with Time tracking or Time estimates on, List view shows logged time over the
+  estimate (`1h 20m / 3h`), red once logged time passes the estimate. Required custom fields have a
+  `*` in their column heading.
+- **Empty states:** an empty List offers New task and Import; a view whose filters (or hidden closed
+  tasks) leave nothing to show says why and offers Clear filters or Show closed tasks.
+
 ## Tokens
 
 Every colour in `apps/web/src/styles.css` is a CSS custom property on `:root`, and

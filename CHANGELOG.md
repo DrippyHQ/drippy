@@ -6,6 +6,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Fixed
+- Closed tasks no longer show in List, Board and Calendar views that are not grouped by status: the
+  List page now uses the same view logic (`buildGroups`) the unit tests cover.
 - A monthly repeating task due on the 29th, 30th or 31st goes back to that day after a shorter month
   (31 Jan, 28 Feb, 31 Mar) instead of staying on the 28th from then on; the same for yearly tasks on
   29 February.
@@ -24,6 +26,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   guests' avatars. See [Design system](docs/design.md).
 
 ### Added
+- Quick actions menu (Ctrl K or Cmd K): new task, switch view, Assigned to me, show or hide closed
+  tasks, import, go to the Inbox, a Space overview or a List, and open a task by ID or name.
+- List view: a ▸ subtask tree with Expand all, row checkboxes with a bar to change many tasks at once
+  (status, assign to me, due date, delete), a Time column (logged / estimate), a `*` on required field
+  columns, and a "New task" button in the page header.
+- A "Show closed · N" toggle in the view toolbar, and empty states that say why nothing shows.
 - An MCP server at `/api/mcp`, so Claude and other AI assistants can search, read, create and update
   tasks, assign people, comment and log time, as the person who connected them. Sign-in is OAuth with
   a consent page that picks the workspace; each connection is an API token you can revoke. Settings →

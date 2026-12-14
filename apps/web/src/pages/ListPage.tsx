@@ -1,15 +1,20 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router';
 import type { ViewConfig } from '@drippy/shared';
 import { patch, post, del, type View } from '../lib/api.ts';
 import { useCan, useListMeta, useSession, useMembers, useTasks, useTree, useViews, useWsId, useWsMutation } from '../lib/queries.ts';
-import { applyFilters, groupOptions, groupTasks, sortOptions, sortTasks } from '../lib/viewlogic.ts';
+import { ME, buildGroups, closedCount, groupOptions, sortOptions, visibleTasks } from '../lib/viewlogic.ts';
 import { ListView } from '../components/ListView.tsx';
 import { BoardView } from '../components/BoardView.tsx';
 import { CalendarView } from '../components/CalendarView.tsx';
 import { TaskPanel } from '../components/TaskPanel.tsx';
 import { FilterBar } from '../components/FilterBar.tsx';
 import { ImportDialog } from '../components/ImportDialog.tsx';
+import { QuickAdd } from '../components/QuickAdd.tsx';
+import { BulkBar } from '../components/BulkBar.tsx';
+import { openQuickActions } from '../components/CommandPalette.tsx';
+import { useCreateTask } from '../lib/taskMutations.ts';
+import { usePageCommands } from '../lib/commands.tsx';
 
 export function ListPage() {
   const ws = useWsId();
@@ -24,6 +29,10 @@ export function ListPage() {
   const meId = useSession().data?.user.id;
   const [adding, setAdding] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [newTask, setNewTask] = useState(false);
+  const [expandAll, setExpandAll] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const create = useCreateTask(ws, listId);
   /** Unsaved changes to the current view's filters, sort and grouping. */
   const [draft, setDraft] = useState<Record<string, ViewConfig>>({});
 
@@ -47,12 +56,48 @@ export function ListPage() {
   const removeView = useWsMutation(ws, (id: string) => del(`/w/${ws}/views/${id}`));
 
   const groups = useMemo(() => {
-    if (!meta.data || !tasks.data || !config) return [];
-    const top = config.showSubtasks ? tasks.data : tasks.data.filter((t) => !t.parentTaskId);
-    const sorted = sortTasks(applyFilters(top, config, meId), config, meta.data);
-    const groupBy = view?.type === 'board' ? (config.groupBy ?? 'status') : config.groupBy;
-    return groupTasks(sorted, groupBy, meta.data, members.data ?? []);
-  }, [meta.data, tasks.data, config, view?.type, members.data, meId]);
+    if (!meta.data || !tasks.data || !config || !view) return [];
+    return buildGroups(tasks.data, config, view.type, meta.data, members.data ?? [], meId);
+  }, [meta.data, tasks.data, config, view, members.data, meId]);
+  /** Tasks the view may show at all; subtasks under an open row come from here. */
+  const shown = useMemo(() => (meta.data && tasks.data && config ? visibleTasks(tasks.data, config, meta.data) : []), [meta.data, tasks.data, config]);
+  const hiddenClosed = meta.data && tasks.data ? closedCount(tasks.data, meta.data) : 0;
+  const hasClosedStatus = !!meta.data?.statuses.some((s) => s.category === 'closed');
+
+  // A selection belongs to one List and view; drop what is no longer shown.
+  useEffect(() => setSelected(new Set()), [listId, view?.id]);
+  useEffect(() => {
+    if (!tasks.data || !selected.size) return;
+    const ids = new Set(tasks.data.map((t) => t.id));
+    if ([...selected].some((id) => !ids.has(id))) setSelected(new Set([...selected].filter((id) => ids.has(id))));
+  }, [tasks.data, selected]);
+
+  const mine = !!config?.filters.some((f) => f.field === 'assignee' && f.op === 'is' && f.value === ME);
+  usePageCommands(() => {
+    if (!views.data || !config || !view) return [];
+    const setCfg = (c: ViewConfig) => setDraft((d) => ({ ...d, [view.id]: c }));
+    return [
+      ...(can('tasks.create') ? [{ id: 'new-task', group: 'Actions' as const, label: `New task in ${meta.data?.list.name ?? 'this List'}`, keywords: 'add create', run: () => setNewTask(true) }] : []),
+      ...views.data
+        .filter((v) => v.id !== view.id)
+        .map((v) => ({ id: `view:${v.id}`, group: 'Actions' as const, label: `Switch to ${v.name} view`, keywords: v.type, run: () => setParams((p) => (p.set('view', v.id), p.delete('task'), p)) })),
+      {
+        id: 'mine',
+        group: 'Actions' as const,
+        label: mine ? 'Show everyone’s tasks' : 'Show tasks assigned to me',
+        keywords: 'filter assigned me mine',
+        run: () =>
+          setCfg({
+            ...config,
+            filters: mine ? config.filters.filter((f) => !(f.field === 'assignee' && f.op === 'is' && f.value === ME)) : [...config.filters, { field: 'assignee', op: 'is', value: ME }],
+          }),
+      },
+      ...(hasClosedStatus
+        ? [{ id: 'closed', group: 'Actions' as const, label: config.showClosed ? 'Hide closed tasks' : 'Show closed tasks', keywords: 'closed archive', run: () => setCfg({ ...config, showClosed: !config.showClosed }) }]
+        : []),
+      ...(can('tasks.create') ? [{ id: 'import', group: 'Actions' as const, label: 'Import tasks', keywords: 'csv', run: () => setImporting(true) }] : []),
+    ];
+  }, [views.data, view?.id, config, mine, hasClosedStatus, meta.data]);
 
   if (meta.error) return <div className="empty">{(meta.error as Error).message}</div>;
   if (!meta.data || !views.data || !config || !view) return <div className="center muted">Loading…</div>;
@@ -72,6 +117,9 @@ export function ListPage() {
         <div className="head-row">
           <h1>{meta.data.list.name}</h1>
           <div className="head-actions">
+            <button className="btn small ghost kbd-btn" onClick={openQuickActions} title="Quick actions">
+              Quick actions <kbd>Ctrl K</kbd>
+            </button>
             <a className="btn small ghost" href={`/api/w/${ws}/lists/${listId}/export.csv`} download>
               Export CSV
             </a>
@@ -80,10 +128,20 @@ export function ListPage() {
                 Import
               </button>
             )}
+            {can('tasks.create') && (
+              <button className="btn small primary" onClick={() => setNewTask(true)}>
+                + New task
+              </button>
+            )}
           </div>
         </div>
       </header>
       {importing && <ImportDialog ws={ws} listId={listId} onClose={() => setImporting(false)} />}
+      {newTask && (
+        <div className="new-task-bar">
+          <QuickAdd meta={meta.data} members={members.data ?? []} onCreate={(body) => create.mutate(body)} onClose={() => setNewTask(false)} />
+        </div>
+      )}
 
       <div className="view-tabs">
         {views.data.map((v) => (
@@ -165,6 +223,17 @@ export function ListPage() {
             Subtasks
           </label>
         )}
+        {hasClosedStatus && (
+          <label className={`chip-btn${config.showClosed ? ' on' : ''}`}>
+            <input type="checkbox" className="sr-only" checked={config.showClosed} onChange={(e) => setConfig({ ...config, showClosed: e.target.checked })} />
+            Show closed{hiddenClosed > 0 && <> · {hiddenClosed}</>}
+          </label>
+        )}
+        {view.type === 'list' && meta.data.drips.subtasks && !config.showSubtasks && shown.some((t) => t.parentTaskId) && (
+          <button className="chip-btn" onClick={() => setExpandAll(!expandAll)}>
+            {expandAll ? 'Collapse all' : 'Expand all'}
+          </button>
+        )}
         {dirty && (
           <span className="tool">
             {can('views.manage') && (
@@ -179,13 +248,60 @@ export function ListPage() {
         )}
       </div>
 
-      {view.type === 'calendar' ? (
+      {tasks.data && tasks.data.length === 0 ? (
+        <div className="empty-state">
+          <h2>No tasks yet</h2>
+          <p className="muted">Add the first task, or bring tasks in from a CSV file.</p>
+          {can('tasks.create') && (
+            <div className="row-gap">
+              <button className="btn primary" onClick={() => setNewTask(true)}>
+                + New task
+              </button>
+              <button className="btn ghost" onClick={() => setImporting(true)}>
+                Import
+              </button>
+            </div>
+          )}
+        </div>
+      ) : view.type !== 'calendar' && groups.every((g) => g.tasks.length === 0) && (config.filters.length > 0 || (!config.showClosed && hiddenClosed > 0)) ? (
+        <div className="empty-state">
+          <h2>Nothing to show</h2>
+          <p className="muted">
+            {config.filters.length > 0 ? 'No task matches these filters.' : `All ${hiddenClosed} task${hiddenClosed === 1 ? ' is' : 's are'} closed.`}
+          </p>
+          <div className="row-gap">
+            {config.filters.length > 0 && (
+              <button className="btn" onClick={() => setConfig({ ...config, filters: [] })}>
+                Clear filters
+              </button>
+            )}
+            {hiddenClosed > 0 && !config.showClosed && (
+              <button className="btn ghost" onClick={() => setConfig({ ...config, showClosed: true })}>
+                Show closed tasks
+              </button>
+            )}
+          </div>
+        </div>
+      ) : view.type === 'calendar' ? (
         <CalendarView ws={ws} listId={listId} meta={meta.data} tasks={groups.flatMap((g) => g.tasks)} />
       ) : view.type === 'board' ? (
         <BoardView ws={ws} listId={listId} meta={meta.data} groups={groups} members={members.data ?? []} manualOrder={!config.sort} />
       ) : (
-        <ListView ws={ws} listId={listId} meta={meta.data} groups={groups} members={members.data ?? []} allTasks={tasks.data ?? []} manualOrder={!config.sort && !config.groupBy} />
+        <ListView
+          ws={ws}
+          listId={listId}
+          meta={meta.data}
+          groups={groups}
+          members={members.data ?? []}
+          allTasks={shown}
+          manualOrder={!config.sort && !config.groupBy}
+          tree={!!meta.data.drips.subtasks && !config.showSubtasks}
+          expandAll={expandAll}
+          selected={selected}
+          onSelect={setSelected}
+        />
       )}
+      {selected.size > 0 && <BulkBar ws={ws} listId={listId} meta={meta.data} taskIds={[...selected]} onClear={() => setSelected(new Set())} />}
 
       {openTask && <TaskPanel ws={ws} taskId={openTask} listId={listId} meta={meta.data} onClose={() => setParams((p) => (p.delete('task'), p))} />}
     </div>
